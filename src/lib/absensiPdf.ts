@@ -538,6 +538,7 @@ export async function downloadAbsensiPdf(
       ) as string[];
 
       const extraMode = [
+        (r.praFiturCount ?? 0) > 0 ? `${r.praFiturCount} pra-fitur` : "",
         (r.wfhCount ?? 0) > 0 ? `${r.wfhCount} WFH` : "",
         (r.izinCount ?? 0) > 0 ? `${r.izinCount} Izin` : "",
       ]

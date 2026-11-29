@@ -72,6 +72,7 @@ export interface ManageRekapPesertaItem {
   mentorName: string;
   statusMagang: string;
   totalHari: number;
+  praFiturCount?: number;
   wfhCount: number;
   izinCount: number;
   tidakAbsen: number;

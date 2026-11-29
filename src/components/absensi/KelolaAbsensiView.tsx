@@ -1378,9 +1378,14 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                           <span className="font-bold text-slate-800 dark:text-slate-100 block">
                             {r.totalHari} hari
                           </span>
-                          {((r.wfhCount ?? 0) > 0 || (r.izinCount ?? 0) > 0) && (
+                          {((r.praFiturCount ?? 0) > 0 ||
+                            (r.wfhCount ?? 0) > 0 ||
+                            (r.izinCount ?? 0) > 0) && (
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               {[
+                                (r.praFiturCount ?? 0) > 0
+                                  ? `${r.praFiturCount} pra-fitur`
+                                  : "",
                                 (r.wfhCount ?? 0) > 0 ? `${r.wfhCount} WFH` : "",
                                 (r.izinCount ?? 0) > 0 ? `${r.izinCount} Izin` : "",
                               ]
