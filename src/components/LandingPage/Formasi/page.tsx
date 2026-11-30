@@ -295,11 +295,11 @@ export default function Formasi() {
 
         {/* ================= LOADING SKELETON ================= */}
         {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+          <div className="flex flex-wrap justify-center gap-7">
             {[...Array(5)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-slate-200/70 rounded-3xl p-6 shadow-xs animate-pulse space-y-5"
+                className="w-full md:w-[calc((100%-1.75rem)/2)] lg:w-[calc((100%-3.5rem)/3)] bg-white border border-slate-200/70 rounded-3xl p-6 shadow-xs animate-pulse space-y-5"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-12 h-12 bg-slate-200 rounded-2xl" />
@@ -334,7 +334,7 @@ export default function Formasi() {
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+            <div className="flex flex-wrap justify-center gap-7">
               {formasiList.map((item) => {
                 const IconComponent = getFormasiIcon(item.title);
                 const kuotaBulanIni = hitungKuotaBulan(item);
@@ -362,6 +362,7 @@ export default function Formasi() {
                       setCalendarOpen(true);
                     }}
                     className="
+                      w-full md:w-[calc((100%-1.75rem)/2)] lg:w-[calc((100%-3.5rem)/3)]
                       group relative
                       bg-white rounded-3xl
                       border border-slate-200/85
@@ -488,7 +489,7 @@ export default function Formasi() {
                           <div className="grid grid-cols-2 gap-2">
                             {prediksi[item.title]
                               .slice(0, 4)
-                              .map((p: any, idx: number) => {
+                              .map((p, idx) => {
                                 const empty = p.sisaKuota;
                                 const pFull = empty === 0;
                                 const pWarn = !pFull && empty <= 2;
