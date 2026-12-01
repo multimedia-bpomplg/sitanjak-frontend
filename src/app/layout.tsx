@@ -5,6 +5,7 @@ import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
+import { SITE_URL } from "@/lib/siteConfig";
 import Script from "next/script";
 
 const inter = Inter({
@@ -13,7 +14,7 @@ const inter = Inter({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://sitanjak.tech"),
+  metadataBase: new URL(SITE_URL),
 
   title: {
     default: "SI TANJAK - Sistem Informasi Magang BPOM Palembang",
@@ -82,7 +83,7 @@ export const metadata: Metadata = {
     title: "SI TANJAK - Sistem Informasi Magang BPOM Palembang",
     description:
       "Platform digital pendaftaran dan pengelolaan magang mahasiswa dan SMK di BPOM Palembang.",
-    url: "https://sitanjak.tech",
+    url: SITE_URL,
     siteName: "SI TANJAK",
     locale: "id_ID",
     type: "website",

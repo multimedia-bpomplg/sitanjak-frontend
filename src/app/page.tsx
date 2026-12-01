@@ -13,6 +13,7 @@ import AnimatedSection from "@/components/ui/AnimatedSection";
 import LandingPopup from "@/components/ui/Banner";
 import WhatsAppBubble from "@/components/ui/WhatappBubble";
 import InformasiFungsi from "@/components/LandingPage/InformasiFungsi/page";
+import { SITE_URL } from "@/lib/siteConfig";
 
 /* ================= SEO METADATA ================= */
 
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "SI TANJAK",
     description: "Sistem Informasi Tahapan dan Jangkauan Magang Akademik.",
-    url: "https://sitanjak.tech",
+    url: SITE_URL,
     siteName: "SI TANJAK",
     locale: "id_ID",
     type: "website",
@@ -73,7 +74,7 @@ export default function HomePage() {
             "@context": "https://schema.org",
             "@type": "WebSite",
             name: "SI TANJAK",
-            url: "https://sitanjak.tech",
+            url: SITE_URL,
             description:
               "Sistem Informasi Tahapan dan Jangkauan Magang Akademik",
             publisher: {
