@@ -124,7 +124,7 @@ export default function EvaluasiDanPernyataanPage() {
       const email = payload?.email || "";
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [evalRes, pendRes] = await Promise.all([
+      const [evalRes, pendRes, meRes] = await Promise.all([
         fetch(`${process.env.NEXT_PUBLIC_API_URL}/evaluasi/me`, {
           headers,
         }).catch(() => null),
@@ -134,13 +134,26 @@ export default function EvaluasiDanPernyataanPage() {
               { headers },
             ).catch(() => null)
           : Promise.resolve(null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/peserta/me`, {
+          headers,
+        }).catch(() => null),
       ]);
 
       let defaultMentorNama = "";
       let defaultNama = payload?.name || "";
       let defaultProdi = payload?.jurusan || "";
       let defaultUniv = "";
+      let defaultNim = "";
       let detectedPkpa = isPkpaPeserta(payload);
+
+      if (meRes && meRes.ok) {
+        const meJson = await meRes.json().catch(() => null);
+        if (meJson?.user) {
+          defaultNim = String(
+            meJson.user.nim || meJson.user.nisn || "",
+          ).trim();
+        }
+      }
 
       if (pendRes && pendRes.ok) {
         const pendJson = await pendRes.json().catch(() => null);
@@ -153,6 +166,8 @@ export default function EvaluasiDanPernyataanPage() {
           defaultNama = found.nama || defaultNama;
           defaultProdi = found.jurusan || defaultProdi;
           defaultUniv = found.asal?.nama || "";
+          defaultNim =
+            String(found.nim || found.nisn || "").trim() || defaultNim;
           defaultMentorNama =
             found.mentor?.name || found.mentorNama || defaultMentorNama;
           setPeriode({
@@ -202,7 +217,7 @@ export default function EvaluasiDanPernyataanPage() {
           setPenMasukan(ev.penyelenggara?.masukan || "");
 
           setSpNama(ev.suratPernyataan?.nama || defaultNama);
-          setSpNim(ev.suratPernyataan?.nim || "");
+          setSpNim(ev.suratPernyataan?.nim || defaultNim);
           setSpProdi(ev.suratPernyataan?.programPendidikan || defaultProdi);
           setSpUniv(ev.suratPernyataan?.universitas || defaultUniv);
           setSpTanggal(ev.suratPernyataan?.tanggalSurat || getTodayWibIso());
@@ -214,6 +229,7 @@ export default function EvaluasiDanPernyataanPage() {
       // Default prefill jika belum pernah mengisi
       setFasNama(defaultMentorNama);
       setSpNama(defaultNama);
+      setSpNim(defaultNim);
       setSpProdi(defaultProdi);
       setSpUniv(defaultUniv);
     } catch {

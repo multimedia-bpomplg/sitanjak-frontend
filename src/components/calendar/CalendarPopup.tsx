@@ -8,6 +8,7 @@ import {
   getKuotaUntukBulan,
   getMonthKeyFromDate,
   IKuotaBulanan,
+  ISubBagianFormasi,
 } from "@/services/formasiService";
 import {
   HiChevronLeft,
@@ -37,11 +38,13 @@ interface InternRange {
 interface CalendarPopupProps {
   isOpen: boolean;
   onClose: () => void;
+  initialSubKode?: string | null;
   formasi?: {
     title: string;
     kuota: number;
     kuotaDefault?: number;
     kuotaBulanan?: IKuotaBulanan[];
+    subBagian?: ISubBagianFormasi[];
     jumlahPendaftar: number;
     sisaKuota: number;
     jumlahSelesaiMagang?: number;
@@ -163,12 +166,14 @@ function NavButton({
 export default function CalendarPopup({
   isOpen,
   onClose,
+  initialSubKode,
   formasi,
 }: CalendarPopupProps) {
   const [mounted, setMounted] = useState(false);
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
   const [hoveredDay, setHoveredDay] = useState<number | null>(null);
+  const [activeSubKode, setActiveSubKode] = useState<string>("__all__");
 
   useEffect(() => {
     setMounted(true);
@@ -176,7 +181,8 @@ export default function CalendarPopup({
 
   useEffect(() => {
     setSelectedDay(null);
-  }, [formasi]);
+    setActiveSubKode(initialSubKode || "__all__");
+  }, [formasi, initialSubKode, isOpen]);
 
   // Kunci scroll halaman saat modal terbuka + dukung tombol ESC
   useEffect(() => {
@@ -198,27 +204,38 @@ export default function CalendarPopup({
 
   if (!isOpen || !mounted) return null;
 
+  const subBagianList = Array.isArray(formasi?.subBagian)
+    ? formasi.subBagian
+    : [];
+  const activeSub =
+    activeSubKode !== "__all__"
+      ? subBagianList.find((s) => s.kode === activeSubKode) || null
+      : null;
+  const effectiveTarget = activeSub || formasi;
+
   const today = new Date();
-  const kuotaBulanTampil = formasi
-    ? getKuotaUntukBulan(formasi, getMonthKeyFromDate(currentDate))
+  const kuotaBulanTampil = effectiveTarget
+    ? getKuotaUntukBulan(effectiveTarget, getMonthKeyFromDate(currentDate))
     : 0;
 
   // Bangun daftar range dari data pendaftar formasi
   const internRanges: InternRange[] = (() => {
-    if (!formasi?.tanggalMulaiMagang) return [];
+    if (!effectiveTarget?.tanggalMulaiMagang) return [];
 
     const groups: Record<string, InternRange> = {};
 
-    formasi.tanggalMulaiMagang.forEach((mulai, idx) => {
-      const selesai = formasi?.tanggalSelesaiMagang?.[idx] ?? mulai;
-      const status = formasi?.statusMagang?.[idx] ?? "Menunggu";
+    effectiveTarget.tanggalMulaiMagang.forEach((mulai, idx) => {
+      const selesai = effectiveTarget?.tanggalSelesaiMagang?.[idx] ?? mulai;
+      const status = effectiveTarget?.statusMagang?.[idx] ?? "Menunggu";
 
       const key = `${mulai}_${selesai}`;
 
       if (!groups[key]) {
         groups[key] = {
           nama: "Kelompok",
-          fungsi: formasi.title,
+          fungsi: activeSub
+            ? `${formasi?.title} (${activeSub.title})`
+            : formasi?.title || "",
           mulai,
           selesai,
           kuotaTerisi: 0,
@@ -450,7 +467,9 @@ export default function CalendarPopup({
               <span>Jadwal & Ketersediaan Kuota</span>
             </div>
             <h3 className="text-lg sm:text-xl font-extrabold leading-snug">
-              {formasi?.title || "Kalender Formasi"}
+              {activeSub
+                ? `${formasi?.title} — ${activeSub.title}`
+                : formasi?.title || "Kalender Formasi"}
             </h3>
           </div>
 
@@ -466,6 +485,48 @@ export default function CalendarPopup({
 
         {/* ================= MODAL BODY (SCROLLABLE) ================= */}
         <div className="p-6 overflow-y-auto custom-scrollbar space-y-5 flex-1">
+          {/* Pilihan Sub-Bagian jika ada */}
+          {subBagianList.length > 0 && (
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                Filter Bagian Pengujian
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveSubKode("__all__");
+                    setSelectedDay(null);
+                  }}
+                  className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    activeSubKode === "__all__"
+                      ? "bg-[#0088FF] text-white shadow-xs"
+                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  }`}
+                >
+                  Semua Bagian
+                </button>
+                {subBagianList.map((sub) => (
+                  <button
+                    key={sub.kode}
+                    type="button"
+                    onClick={() => {
+                      setActiveSubKode(sub.kode);
+                      setSelectedDay(null);
+                    }}
+                    className={`px-2.5 py-1.5 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                      activeSubKode === sub.kode
+                        ? "bg-[#0088FF] text-white shadow-xs"
+                        : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                    }`}
+                  >
+                    {sub.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Statistik Ringkas (3 Kartu Kecil) */}
           {formasi && (
             <div className="grid grid-cols-3 gap-2.5">

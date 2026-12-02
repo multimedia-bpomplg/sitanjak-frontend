@@ -19,6 +19,7 @@ import SertifikatUpload from "./SertifikatUpload";
 import { showToast } from "@/components/ui/toastDashboard";
 import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { formatPosisiLabel } from "@/services/formasiService";
 
 type MentorOption = {
   _id: string;
@@ -34,7 +35,10 @@ export type SuperadminPesertaItem = {
   nama: string;
   email: string;
   wa: string;
+  nim?: string;
+  nisn?: string;
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
   asal?: {
     jenis?: string;
@@ -209,7 +213,8 @@ export default function SuperadminPesertaModal({
                 )}
               </div>
               <p className="text-xs text-sky-100 truncate">
-                {peserta?.email} • {peserta?.posisi || "-"}
+                {peserta?.email} •{" "}
+                {formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
               </p>
             </div>
           </div>
@@ -275,12 +280,22 @@ export default function SuperadminPesertaModal({
               <InfoCard
                 icon={<Briefcase className="w-4 h-4" />}
                 label="Posisi / Formasi"
-                value={peserta?.posisi}
+                value={formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
               />
               <InfoCard
                 icon={<GraduationCap className="w-4 h-4" />}
                 label="Jurusan"
                 value={peserta?.jurusan || "-"}
+              />
+              <InfoCard
+                icon={<UserCheck className="w-4 h-4" />}
+                label={
+                  peserta?.asal?.jenis === "SMK" ||
+                  (!peserta?.nim && peserta?.nisn)
+                    ? "NISN"
+                    : "NIM"
+                }
+                value={peserta?.nim || peserta?.nisn || "-"}
               />
               <InfoCard
                 icon={<ShieldCheck className="w-4 h-4" />}

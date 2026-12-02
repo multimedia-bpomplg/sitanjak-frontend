@@ -24,8 +24,10 @@ import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { PesertaDashboardSkeleton } from "@/components/dashboard/skeletons";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 import { InstallAppCard } from "@/components/peserta/InstallAppCard";
+import { LengkapiProfilModal } from "@/components/peserta/LengkapiProfilModal";
 import { getPesertaAvatarSrc } from "@/components/peserta/PesertaAvatar";
 import { clearAuthSession } from "@/lib/authSession";
+import { formatPosisiLabel } from "@/services/formasiService";
 import {
   getDevicePushStatus,
   subscribeDevicePush,
@@ -37,8 +39,15 @@ type Peserta = {
   nama: string;
   email: string;
   wa: string;
+  nim?: string;
+  nisn?: string;
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
+  asal?: {
+    jenis?: string;
+    nama?: string;
+  } | null;
   kategoriMagang?: "PKPA" | "Reguler";
   jenisKelamin?: string;
   tanggalMulaiMagang: string;
@@ -98,6 +107,12 @@ export default function AkunPesertaPage() {
     jurusan?: string;
     kategoriMagang?: string;
   } | null>(null);
+  const [userProfileMeta, setUserProfileMeta] = useState<{
+    nim?: string;
+    nisn?: string;
+    jenjangPendidikan?: "Mahasiswa" | "SMA/SMK" | "";
+  } | null>(null);
+  const [openProfilModal, setOpenProfilModal] = useState(false);
   const [loadingPage, setLoadingPage] = useState(true);
 
   // Accordion states
@@ -165,11 +180,14 @@ export default function AkunPesertaPage() {
       if (!token) return;
       const headers = { Authorization: `Bearer ${token}` };
 
-      const [pendRes, selesaiRes, sertifikatRes, lapRes, fbRes] = await Promise.all([
+      const [pendRes, meRes, selesaiRes, sertifikatRes, lapRes, fbRes] = await Promise.all([
         fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/pendaftaran/cek?email=${encodeURIComponent(emailLogin)}`,
           { headers },
         ).catch(() => null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/peserta/me`, {
+          headers,
+        }).catch(() => null),
         fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/surat-selesai/cek?email=${encodeURIComponent(emailLogin)}`,
           { headers },
@@ -186,6 +204,16 @@ export default function AkunPesertaPage() {
         }).catch(() => null),
       ]);
 
+      if (meRes && meRes.ok) {
+        const meData = await meRes.json().catch(() => null);
+        if (meData?.user) {
+          setUserProfileMeta({
+            nim: meData.user.nim || "",
+            nisn: meData.user.nisn || "",
+            jenjangPendidikan: meData.user.jenjangPendidikan || "",
+          });
+        }
+      }
       if (pendRes && pendRes.ok) {
         const data = await pendRes.json();
         setPendaftaran(data);
@@ -231,6 +259,17 @@ export default function AkunPesertaPage() {
       (p) => p.email.toLowerCase() === emailLogin.toLowerCase(),
     );
   }, [pendaftaran, emailLogin]);
+
+  const resolvedNim = (peserta?.nim || userProfileMeta?.nim || "").trim();
+  const resolvedNisn = (peserta?.nisn || userProfileMeta?.nisn || "").trim();
+  const resolvedAsalJenis = peserta?.asal?.jenis || "";
+  const idAkademikLabel =
+    resolvedAsalJenis === "SMK" ||
+    (!resolvedNim && (resolvedNisn || userProfileMeta?.jenjangPendidikan === "SMA/SMK"))
+      ? "NISN"
+      : "NIM";
+  const idAkademikValue =
+    idAkademikLabel === "NISN" ? resolvedNisn : resolvedNim;
 
   const mentorName = useMemo(() => {
     return (
@@ -482,8 +521,32 @@ export default function AkunPesertaPage() {
               Posisi
             </span>
             <span className="font-bold text-slate-900 dark:text-white text-right">
-              {peserta?.posisi || "-"}
+              {formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
             </span>
+          </div>
+
+          <div className="py-3 sm:py-3.5 flex items-center justify-between gap-4">
+            <span className="text-slate-500 dark:text-slate-400 shrink-0">
+              {idAkademikLabel}
+            </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span
+                className={`font-bold text-right ${
+                  idAkademikValue
+                    ? "text-slate-900 dark:text-white"
+                    : "text-amber-600 dark:text-amber-400"
+                }`}
+              >
+                {idAkademikValue || "Belum diisi"}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpenProfilModal(true)}
+                className="text-xs font-semibold text-[#1D64F2] hover:underline shrink-0"
+              >
+                {idAkademikValue ? "Ubah" : "Lengkapi"}
+              </button>
+            </div>
           </div>
 
           <div className="py-3 sm:py-3.5 flex items-center justify-between gap-4">
@@ -853,6 +916,34 @@ export default function AkunPesertaPage() {
         <LogOut className="w-4 h-4 sm:w-5 sm:h-5" />
         <span>Keluar dari akun</span>
       </button>
+
+      <LengkapiProfilModal
+        open={openProfilModal}
+        nama={peserta?.nama || "Peserta Magang"}
+        asalJenis={resolvedAsalJenis}
+        asalNama={peserta?.asal?.nama}
+        initialNim={resolvedNim}
+        initialNisn={resolvedNisn}
+        initialJenjang={userProfileMeta?.jenjangPendidikan || ""}
+        allowClose={true}
+        onClose={() => setOpenProfilModal(false)}
+        onSuccess={({ nim, nisn, jenjangPendidikan }) => {
+          setUserProfileMeta({ nim, nisn, jenjangPendidikan });
+          setPendaftaran((prev) => {
+            if (!prev || !emailLogin) return prev;
+            const targetEmail = emailLogin.trim().toLowerCase();
+            return {
+              ...prev,
+              peserta: prev.peserta.map((item) =>
+                item.email?.trim().toLowerCase() === targetEmail
+                  ? { ...item, nim, nisn }
+                  : item,
+              ),
+            };
+          });
+          setOpenProfilModal(false);
+        }}
+      />
     </div>
   );
 }

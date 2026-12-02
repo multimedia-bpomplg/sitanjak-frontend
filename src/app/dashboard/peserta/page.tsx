@@ -19,6 +19,7 @@ import { PesertaDashboardSkeleton } from "@/components/dashboard/skeletons";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 import { usePwa } from "@/components/pwa/PwaProvider";
 import { InstallAppModal } from "@/components/peserta/InstallAppModal";
+import { LengkapiProfilModal } from "@/components/peserta/LengkapiProfilModal";
 import { HorseshoeProgressCard } from "@/components/peserta/HorseshoeProgressCard";
 import { PesertaAvatar } from "@/components/peserta/PesertaAvatar";
 import { clearAuthSession, parseJwtPayload } from "@/lib/authSession";
@@ -30,8 +31,15 @@ type Peserta = {
   nama: string;
   email: string;
   wa: string;
+  nim?: string;
+  nisn?: string;
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
+  asal?: {
+    jenis?: string;
+    nama?: string;
+  } | null;
   kategoriMagang?: "PKPA" | "Reguler";
   jenisKelamin: string;
   tempatLahir: string;
@@ -156,6 +164,11 @@ export default function PesertaDashboard() {
     jurusan?: string;
     kategoriMagang?: string;
   } | null>(null);
+  const [userProfileMeta, setUserProfileMeta] = useState<{
+    nim?: string;
+    nisn?: string;
+    jenjangPendidikan?: "Mahasiswa" | "SMA/SMK" | "";
+  } | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [announcements, setAnnouncements] = useState<Announcement[]>([]);
@@ -180,16 +193,19 @@ export default function PesertaDashboard() {
     dismissInstallPrompt,
   } = usePwa();
   const [showInstallModal, setShowInstallModal] = useState(false);
+  const [installModalHandled, setInstallModalHandled] = useState(false);
+
+  const installPromptEligible =
+    pwaReady && !isStandalone && !isDismissedRecently;
 
   // Tampilkan pop-up ajakan install aplikasi saat peserta berhasil masuk dashboard
   useEffect(() => {
     if (
       loading ||
       fetchError ||
-      !pwaReady ||
-      isStandalone ||
-      isDismissedRecently ||
-      showAnnouncementModal
+      !installPromptEligible ||
+      showAnnouncementModal ||
+      installModalHandled
     ) {
       return;
     }
@@ -202,10 +218,9 @@ export default function PesertaDashboard() {
   }, [
     loading,
     fetchError,
-    pwaReady,
-    isStandalone,
-    isDismissedRecently,
+    installPromptEligible,
     showAnnouncementModal,
+    installModalHandled,
   ]);
 
   // Parse email & name from JWT token
@@ -252,28 +267,49 @@ export default function PesertaDashboard() {
         Authorization: `Bearer ${token}`,
       };
 
-      const [pendRes, annRes, datesRes, holidayRes, absensiRes, holidaysListRes] =
-        await Promise.all([
-          fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/pendaftaran/cek?email=${encodeURIComponent(emailLogin)}`,
-            { headers },
-          ),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/announcements/peserta`).catch(
-            () => null,
-          ),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/logbook/filled-dates`, {
-            headers,
-          }).catch(() => null),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/holidays/check`, {
-            headers,
-          }).catch(() => null),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/absensi/riwayat`, {
-            headers,
-          }).catch(() => null),
-          fetch(`${process.env.NEXT_PUBLIC_API_URL}/holidays`, {
-            headers,
-          }).catch(() => null),
-        ]);
+      const [
+        pendRes,
+        meRes,
+        annRes,
+        datesRes,
+        holidayRes,
+        absensiRes,
+        holidaysListRes,
+      ] = await Promise.all([
+        fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/pendaftaran/cek?email=${encodeURIComponent(emailLogin)}`,
+          { headers },
+        ),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/peserta/me`, {
+          headers,
+        }).catch(() => null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/announcements/peserta`).catch(
+          () => null,
+        ),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/logbook/filled-dates`, {
+          headers,
+        }).catch(() => null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/holidays/check`, {
+          headers,
+        }).catch(() => null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/absensi/riwayat`, {
+          headers,
+        }).catch(() => null),
+        fetch(`${process.env.NEXT_PUBLIC_API_URL}/holidays`, {
+          headers,
+        }).catch(() => null),
+      ]);
+
+      if (meRes && meRes.ok) {
+        const meData = await meRes.json().catch(() => null);
+        if (meData?.user) {
+          setUserProfileMeta({
+            nim: meData.user.nim || "",
+            nisn: meData.user.nisn || "",
+            jenjangPendidikan: meData.user.jenjangPendidikan || "",
+          });
+        }
+      }
 
       if (absensiRes && absensiRes.ok) {
         const absData = await absensiRes.json().catch(() => null);
@@ -372,6 +408,36 @@ export default function PesertaDashboard() {
       ) || null
     );
   }, [pendaftaran, emailLogin]);
+
+  const resolvedNim = (peserta?.nim || userProfileMeta?.nim || "").trim();
+  const resolvedNisn = (peserta?.nisn || userProfileMeta?.nisn || "").trim();
+  const resolvedAsalJenis = peserta?.asal?.jenis || "";
+
+  const needsProfileCompletion = useMemo(() => {
+    if (loading || fetchError || !emailLogin) return false;
+    if (resolvedAsalJenis === "Universitas") {
+      return !resolvedNim;
+    }
+    if (resolvedAsalJenis === "SMK") {
+      return !resolvedNisn;
+    }
+    return !resolvedNim && !resolvedNisn;
+  }, [
+    loading,
+    fetchError,
+    emailLogin,
+    resolvedAsalJenis,
+    resolvedNim,
+    resolvedNisn,
+  ]);
+
+  const showProfileModal =
+    !loading &&
+    !fetchError &&
+    needsProfileCompletion &&
+    !showAnnouncementModal &&
+    !showInstallModal &&
+    (!installPromptEligible || installModalHandled);
 
   // Today's date info in WIB
   const todayWIB = useMemo(() => getNowWIB(), []);
@@ -1068,7 +1134,35 @@ export default function PesertaDashboard() {
         open={showInstallModal}
         onClose={() => {
           setShowInstallModal(false);
+          setInstallModalHandled(true);
           dismissInstallPrompt();
+        }}
+      />
+
+      {/* ================= MODAL LENGKAPI PROFIL (NIM / NISN) ================= */}
+      <LengkapiProfilModal
+        open={showProfileModal}
+        nama={displayNama}
+        asalJenis={resolvedAsalJenis}
+        asalNama={peserta?.asal?.nama}
+        initialNim={resolvedNim}
+        initialNisn={resolvedNisn}
+        initialJenjang={userProfileMeta?.jenjangPendidikan || ""}
+        allowClose={false}
+        onSuccess={({ nim, nisn, jenjangPendidikan }) => {
+          setUserProfileMeta({ nim, nisn, jenjangPendidikan });
+          setPendaftaran((prev) => {
+            if (!prev || !emailLogin) return prev;
+            const targetEmail = emailLogin.trim().toLowerCase();
+            return {
+              ...prev,
+              peserta: prev.peserta.map((item) =>
+                item.email?.trim().toLowerCase() === targetEmail
+                  ? { ...item, nim, nisn }
+                  : item,
+              ),
+            };
+          });
         }}
       />
     </div>

@@ -29,6 +29,9 @@ type PesertaAkun = {
   _id: string;
   name: string;
   email: string;
+  nim?: string;
+  nisn?: string;
+  jenjangPendidikan?: string;
   status: "Aktif" | "Nonaktif";
   periode: string;
   jurusan?: string;
@@ -215,6 +218,8 @@ export default function BuatAkunPesertaAdminPage() {
       return (
         item.name.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
+        (item.nim && item.nim.toLowerCase().includes(q)) ||
+        (item.nisn && item.nisn.toLowerCase().includes(q)) ||
         (item.jurusan && item.jurusan.toLowerCase().includes(q))
       );
     });
@@ -574,6 +579,15 @@ export default function BuatAkunPesertaAdminPage() {
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               {p.email}
                             </p>
+                            {(p.nim || p.nisn) && (
+                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                                {p.jenjangPendidikan === "SMA/SMK" ||
+                                (!p.nim && p.nisn)
+                                  ? "NISN"
+                                  : "NIM"}
+                                : {p.nim || p.nisn}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -762,6 +776,17 @@ export default function BuatAkunPesertaAdminPage() {
                 <p className="text-xs text-slate-400">Email</p>
                 <p className="font-semibold text-slate-800 dark:text-slate-100">
                   {selected.email}
+                </p>
+              </div>
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
+                <p className="text-xs text-slate-400">
+                  {selected.jenjangPendidikan === "SMA/SMK" ||
+                  (!selected.nim && selected.nisn)
+                    ? "NISN"
+                    : "NIM"}
+                </p>
+                <p className="font-semibold text-slate-800 dark:text-slate-100">
+                  {selected.nim || selected.nisn || "-"}
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">

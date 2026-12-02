@@ -20,6 +20,7 @@ import { TablePageSkeleton } from "@/components/dashboard/skeletons";
 import { showToast } from "@/components/ui/toastDashboard";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 import { downloadPesertaLengkapPdf } from "@/lib/pesertaPdf";
+import { formatPosisiLabel } from "@/services/formasiService";
 import type { Peserta } from "@/types/peserta";
 
 type InternshipPhase =
@@ -318,7 +319,10 @@ export default function MentorPesertaPage() {
       return (
         p.nama?.toLowerCase().includes(q) ||
         p.email?.toLowerCase().includes(q) ||
+        p.nim?.toLowerCase().includes(q) ||
+        p.nisn?.toLowerCase().includes(q) ||
         p.posisi?.toLowerCase().includes(q) ||
+        p.subPosisi?.toLowerCase().includes(q) ||
         p.jurusan?.toLowerCase().includes(q) ||
         p.asal?.nama?.toLowerCase().includes(q)
       );
@@ -794,6 +798,14 @@ export default function MentorPesertaPage() {
                                 Peserta Magang
                               </p>
                             )}
+                            {(p.nim || p.nisn) && (
+                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                                {p.asal?.jenis === "SMK" || (!p.nim && p.nisn)
+                                  ? "NISN"
+                                  : "NIM"}
+                                : {p.nim || p.nisn}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
@@ -817,7 +829,7 @@ export default function MentorPesertaPage() {
                       {/* Posisi & Jurusan */}
                       <td className="py-3.5 px-4 text-left">
                         <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs sm:text-sm">
-                          {p.posisi}
+                          {formatPosisiLabel(p.posisi, p.subPosisi)}
                         </p>
                         {p.jurusan && (
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-44">

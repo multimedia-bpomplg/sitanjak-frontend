@@ -478,7 +478,7 @@ export default function Formasi() {
 
                       {/* 3. PREDIKSI KUOTA 4 BULAN (COMPACT 2x2 MINI-GRID) */}
                       {prediksi[item.title] && (
-                        <div className="mb-6">
+                        <div className="mb-5">
                           <div className="flex items-center justify-between mb-2.5">
                             <span className="flex items-center gap-1.5 text-xs font-bold text-[#0B1B3D]">
                               <HiOutlineCalendar className="text-[#0088FF] text-sm" />
@@ -520,6 +520,40 @@ export default function Formasi() {
                           </div>
                         </div>
                       )}
+
+                      {/* 3B. RINCIAN SUB-BAGIAN (KHUSUS FORMASI BERBAGIAN SEPERTI PENGUJIAN) */}
+                      {Array.isArray(item.subBagian) &&
+                        item.subBagian.length > 0 && (
+                          <div className="mb-5 pt-3 border-t border-slate-100">
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-2">
+                              Rincian {item.subBagian.length} Bagian Pengujian
+                            </p>
+                            <div className="space-y-1.5">
+                              {item.subBagian.map((sub) => {
+                                const subInfo = hitungKuotaBulan(sub);
+                                return (
+                                  <div
+                                    key={sub.kode}
+                                    className="flex items-center justify-between gap-2 text-xs bg-[#F8FAFC] border border-slate-200/70 rounded-lg px-2.5 py-1.5"
+                                  >
+                                    <span className="font-semibold text-[#334155] truncate">
+                                      {sub.title}
+                                    </span>
+                                    <span
+                                      className={`text-[11px] font-bold shrink-0 ${
+                                        subInfo.sisa === 0
+                                          ? "text-rose-600"
+                                          : "text-[#0088FF]"
+                                      }`}
+                                    >
+                                      {subInfo.sisa}/{subInfo.kuotaBulan} kursi
+                                    </span>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                     </div>
 
                     {/* 4. CARD FOOTER: TOMBOL BUKA KALENDER */}

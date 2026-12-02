@@ -33,7 +33,9 @@ import {
 } from "lucide-react";
 import {
   fetchFormasi,
+  formatPosisiLabel,
   IFormasi,
+  resolveFormasiTarget,
   validasiApprovalFormasi,
 } from "@/services/formasiService";
 import PaginationFooter from "@/components/dashboard/PaginationFooter";
@@ -76,7 +78,10 @@ type MentorInfo = {
 
 type PesertaItem = {
   nama: string;
+  nim?: string;
+  nisn?: string;
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
   asal?: {
     jenis?: string;
@@ -255,6 +260,7 @@ export default function ViewPendaftaranSuperadminPage() {
     null,
   );
   const [newPosisiValue, setNewPosisiValue] = useState("");
+  const [newSubPosisiValue, setNewSubPosisiValue] = useState("");
   const [savingPosisi, setSavingPosisi] = useState(false);
 
   /* ---------- Assign Mentor Modal ---------- */
@@ -326,6 +332,7 @@ export default function ViewPendaftaranSuperadminPage() {
     setFormError(null);
     setEditingPosisiIndex(null);
     setNewPosisiValue("");
+    setNewSubPosisiValue("");
     setEditMode(false);
     setEditedPeserta(
       item.peserta.map((p) => ({
@@ -463,7 +470,10 @@ export default function ViewPendaftaranSuperadminPage() {
         (p) =>
           p.nama?.toLowerCase().includes(q) ||
           p.email?.toLowerCase().includes(q) ||
+          p.nim?.toLowerCase().includes(q) ||
+          p.nisn?.toLowerCase().includes(q) ||
           p.posisi?.toLowerCase().includes(q) ||
+          p.subPosisi?.toLowerCase().includes(q) ||
           p.jurusan?.toLowerCase().includes(q) ||
           p.asal?.nama?.toLowerCase().includes(q) ||
           p.wa?.toLowerCase().includes(q),
@@ -748,6 +758,14 @@ export default function ViewPendaftaranSuperadminPage() {
     try {
       setSavingPosisi(true);
       const token = localStorage.getItem("token");
+      const selectedFormasiForEdit = formasiList.find(
+        (f) => f.title === trimmed,
+      );
+      const hasSub =
+        Array.isArray(selectedFormasiForEdit?.subBagian) &&
+        selectedFormasiForEdit.subBagian.length > 0;
+      const subPosisiPayload = hasSub ? newSubPosisiValue.trim() : "";
+
       const res = await fetch(
         `${API_BASE}/admin/pendaftaran/${selected._id}/posisi`,
         {
@@ -756,7 +774,11 @@ export default function ViewPendaftaranSuperadminPage() {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ indexPeserta, posisi: trimmed }),
+          body: JSON.stringify({
+            indexPeserta,
+            posisi: trimmed,
+            subPosisi: subPosisiPayload,
+          }),
         },
       );
 
@@ -768,7 +790,9 @@ export default function ViewPendaftaranSuperadminPage() {
       const updatedDoc: Pendaftaran = json?.data || {
         ...selected,
         peserta: selected.peserta.map((p, idx) =>
-          idx === indexPeserta ? { ...p, posisi: trimmed } : p,
+          idx === indexPeserta
+            ? { ...p, posisi: trimmed, subPosisi: subPosisiPayload }
+            : p,
         ),
       };
 
@@ -778,6 +802,7 @@ export default function ViewPendaftaranSuperadminPage() {
       );
       setEditingPosisiIndex(null);
       setNewPosisiValue("");
+      setNewSubPosisiValue("");
       showToast.success("Posisi peserta berhasil diperbarui");
     } catch (err) {
       showToast.error(
@@ -1270,7 +1295,9 @@ export default function ViewPendaftaranSuperadminPage() {
                   const rowNo = (safePage - 1) * ITEMS_PER_PAGE + idx + 1;
                   const uniquePositions = Array.from(
                     new Set(
-                      item.peserta.map((p) => p.posisi).filter(Boolean),
+                      item.peserta
+                        .map((p) => formatPosisiLabel(p.posisi, p.subPosisi))
+                        .filter((v) => v && v !== "-"),
                     ),
                   );
                   const liveMagangStatus =
@@ -1588,6 +1615,12 @@ export default function ViewPendaftaranSuperadminPage() {
                       const mentorObj = getMentorObject(p.mentor, mentors);
                       const akun = findAkunByEmail(p.email);
                       const formasiInfo = findFormasiByPosisi(p.posisi);
+                      const quotaInfo = formasiInfo
+                        ? resolveFormasiTarget(formasiInfo, p.subPosisi)
+                        : null;
+                      const editTargetFormasi = formasiList.find(
+                        (f) => f.title === newPosisiValue,
+                      );
                       const isEditingThisPosisi = editingPosisiIndex === idx;
                       const magangStatus =
                         selected.status === "Disetujui"
@@ -1802,6 +1835,15 @@ export default function ViewPendaftaranSuperadminPage() {
                                   <GraduationCap className="w-3.5 h-3.5 shrink-0" />
                                   {p.jurusan || "-"}
                                 </p>
+                                {(p.nim || p.nisn) && (
+                                  <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 mt-1">
+                                    {p.asal?.jenis === "SMK" ||
+                                    (!p.nim && p.nisn)
+                                      ? "NISN"
+                                      : "NIM"}
+                                    : {p.nim || p.nisn}
+                                  </p>
+                                )}
                               </div>
 
                               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
@@ -1815,6 +1857,7 @@ export default function ViewPendaftaranSuperadminPage() {
                                       onClick={() => {
                                         setEditingPosisiIndex(idx);
                                         setNewPosisiValue(p.posisi || "");
+                                        setNewSubPosisiValue(p.subPosisi || "");
                                       }}
                                       className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0284c7] hover:underline"
                                     >
@@ -1827,22 +1870,56 @@ export default function ViewPendaftaranSuperadminPage() {
                                 {isEditingThisPosisi ? (
                                   <div className="space-y-2 mt-1">
                                     {formasiList.length > 0 ? (
-                                      <select
-                                        value={newPosisiValue}
-                                        onChange={(e) =>
-                                          setNewPosisiValue(e.target.value)
-                                        }
-                                        className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
-                                      >
-                                        <option value="">
-                                          -- Pilih Formasi --
-                                        </option>
-                                        {formasiList.map((f) => (
-                                          <option key={f._id} value={f.title}>
-                                            {f.title} (Sisa: {f.sisaKuota})
+                                      <>
+                                        <select
+                                          value={newPosisiValue}
+                                          onChange={(e) => {
+                                            const val = e.target.value;
+                                            setNewPosisiValue(val);
+                                            if (val !== newPosisiValue) {
+                                              setNewSubPosisiValue("");
+                                            }
+                                          }}
+                                          className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                        >
+                                          <option value="">
+                                            -- Pilih Formasi --
                                           </option>
-                                        ))}
-                                      </select>
+                                          {formasiList.map((f) => (
+                                            <option key={f._id} value={f.title}>
+                                              {f.title} (Sisa: {f.sisaKuota})
+                                            </option>
+                                          ))}
+                                        </select>
+                                        {editTargetFormasi?.subBagian &&
+                                          editTargetFormasi.subBagian.length >
+                                            0 && (
+                                            <select
+                                              value={newSubPosisiValue}
+                                              onChange={(e) =>
+                                                setNewSubPosisiValue(
+                                                  e.target.value,
+                                                )
+                                              }
+                                              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                                            >
+                                              <option value="">
+                                                -- Bagian Pengujian (Opsional) --
+                                              </option>
+                                              {editTargetFormasi.subBagian.map(
+                                                (sub) => (
+                                                  <option
+                                                    key={sub.kode}
+                                                    value={sub.title}
+                                                  >
+                                                    {sub.title} (Sisa:{" "}
+                                                    {sub.sisaKuota})
+                                                  </option>
+                                                ),
+                                              )}
+                                            </select>
+                                          )}
+                                      </>
                                     ) : (
                                       <input
                                         type="text"
@@ -1878,18 +1955,19 @@ export default function ViewPendaftaranSuperadminPage() {
                                 ) : (
                                   <>
                                     <p className="font-semibold text-slate-800 dark:text-slate-100">
-                                      {p.posisi || "-"}
+                                      {formatPosisiLabel(p.posisi, p.subPosisi)}
                                     </p>
-                                    {formasiInfo && (
+                                    {quotaInfo && (
                                       <p
                                         className={`text-[11px] font-medium mt-0.5 ${
-                                          formasiInfo.sisaKuota > 0
+                                          quotaInfo.sisaKuota > 0
                                             ? "text-emerald-600 dark:text-emerald-400"
                                             : "text-rose-600 dark:text-rose-400"
                                         }`}
                                       >
-                                        Sisa kuota formasi:{" "}
-                                        {formasiInfo.sisaKuota}
+                                        {p.subPosisi
+                                          ? `Sisa kuota bagian: ${quotaInfo.sisaKuota}`
+                                          : `Sisa kuota formasi: ${quotaInfo.sisaKuota}`}
                                       </p>
                                     )}
                                   </>

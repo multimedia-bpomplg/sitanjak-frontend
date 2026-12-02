@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import type { Peserta } from "@/types/peserta";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { formatPosisiLabel } from "@/services/formasiService";
 
 function getInitials(name = "P"): string {
   return (
@@ -119,7 +120,7 @@ export default function PesertaDetailModal({
                 )}
               </div>
               <p className="text-xs sm:text-sm text-sky-100 truncate mt-0.5">
-                {peserta.posisi}
+                {formatPosisiLabel(peserta.posisi, peserta.subPosisi)}
                 {peserta.jurusan ? ` • ${peserta.jurusan}` : ""}
               </p>
               {peserta.asal?.nama && (
@@ -174,7 +175,7 @@ export default function PesertaDetailModal({
           >
             <Item
               label="Posisi Penempatan"
-              value={peserta.posisi}
+              value={formatPosisiLabel(peserta.posisi, peserta.subPosisi)}
               icon={<Briefcase className="w-3.5 h-3.5" />}
             />
             <Item
@@ -186,6 +187,15 @@ export default function PesertaDetailModal({
               label="Asal Institusi"
               value={asalText}
               icon={<Building2 className="w-3.5 h-3.5" />}
+            />
+            <Item
+              label={
+                peserta.asal?.jenis === "SMK" || (!peserta.nim && peserta.nisn)
+                  ? "NISN"
+                  : "NIM"
+              }
+              value={peserta.nim || peserta.nisn || "-"}
+              icon={<GraduationCap className="w-3.5 h-3.5" />}
             />
             <Item
               label="Tanggal Mulai"

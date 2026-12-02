@@ -105,6 +105,19 @@ export default function KelolaKuotaFormasiView() {
             tahun: bulanDraft[item._id]?.tahun || defaultTahun,
             kuota: bulanDraft[item._id]?.kuota || String(base),
           };
+
+          if (Array.isArray(item.subBagian)) {
+            item.subBagian.forEach((sub) => {
+              const subKey = `${item._id}::${sub.kode}`;
+              const subBase = sub.kuotaDefault ?? sub.kuota;
+              nextDefault[subKey] = String(subBase);
+              nextBulan[subKey] = {
+                bulan: bulanDraft[subKey]?.bulan || defaultBulan,
+                tahun: bulanDraft[subKey]?.tahun || defaultTahun,
+                kuota: bulanDraft[subKey]?.kuota || String(subBase),
+              };
+            });
+          }
         });
 
         setDefaultDraft(nextDefault);
@@ -126,8 +139,12 @@ export default function KelolaKuotaFormasiView() {
     loadData(false);
   }, [loadData]);
 
-  const handleSaveDefault = async (item: IFormasi) => {
-    const raw = defaultDraft[item._id];
+  const handleSaveDefault = async (
+    item: IFormasi,
+    subBagian?: { kode: string; title: string },
+  ) => {
+    const draftKey = subBagian ? `${item._id}::${subBagian.kode}` : item._id;
+    const raw = defaultDraft[draftKey];
     const nilai = Number(raw);
     if (raw === "" || !Number.isInteger(nilai) || nilai < 0) {
       showToast.error("Kuota standar harus berupa angka bulat >= 0");
@@ -135,9 +152,15 @@ export default function KelolaKuotaFormasiView() {
     }
 
     try {
-      setSavingDefaultId(item._id);
-      await updateKuotaFormasi(item._id, { kuota: nilai });
-      showToast.success(`Kuota standar "${item.title}" diubah menjadi ${nilai}`);
+      setSavingDefaultId(draftKey);
+      await updateKuotaFormasi(item._id, {
+        kuota: nilai,
+        ...(subBagian ? { subBagianKode: subBagian.kode } : {}),
+      });
+      const label = subBagian
+        ? `${item.title} (${subBagian.title})`
+        : item.title;
+      showToast.success(`Kuota standar "${label}" diubah menjadi ${nilai}`);
       await loadData(true);
     } catch (err: unknown) {
       showToast.error(
@@ -148,8 +171,12 @@ export default function KelolaKuotaFormasiView() {
     }
   };
 
-  const handleSaveBulanan = async (item: IFormasi) => {
-    const draft = bulanDraft[item._id];
+  const handleSaveBulanan = async (
+    item: IFormasi,
+    subBagian?: { kode: string; title: string },
+  ) => {
+    const draftKey = subBagian ? `${item._id}::${subBagian.kode}` : item._id;
+    const draft = bulanDraft[draftKey];
     if (!draft) return;
 
     const monthKey = `${draft.tahun}-${draft.bulan}`;
@@ -161,10 +188,18 @@ export default function KelolaKuotaFormasiView() {
     }
 
     try {
-      setSavingBulananId(item._id);
-      await upsertKuotaBulanan(item._id, monthKey, nilai);
+      setSavingBulananId(draftKey);
+      await upsertKuotaBulanan(
+        item._id,
+        monthKey,
+        nilai,
+        subBagian?.kode,
+      );
+      const label = subBagian
+        ? `${item.title} (${subBagian.title})`
+        : item.title;
       showToast.success(
-        `Kuota "${item.title}" untuk ${formatMonthKeyLabel(monthKey)} diatur menjadi ${nilai} kursi`,
+        `Kuota "${label}" untuk ${formatMonthKeyLabel(monthKey)} diatur menjadi ${nilai} kursi`,
       );
       await loadData(true);
     } catch (err: unknown) {
@@ -176,11 +211,17 @@ export default function KelolaKuotaFormasiView() {
     }
   };
 
-  const handleDeleteBulanan = async (item: IFormasi, monthKey: string) => {
-    const key = `${item._id}_${monthKey}`;
+  const handleDeleteBulanan = async (
+    item: IFormasi,
+    monthKey: string,
+    subBagianKode?: string,
+  ) => {
+    const key = subBagianKode
+      ? `${item._id}::${subBagianKode}_${monthKey}`
+      : `${item._id}_${monthKey}`;
     try {
       setDeletingKey(key);
-      await deleteKuotaBulanan(item._id, monthKey);
+      await deleteKuotaBulanan(item._id, monthKey, subBagianKode);
       showToast.success(
         `Penyesuaian ${formatMonthKeyLabel(monthKey)} dihapus (kembali ke kuota standar)`,
       );
@@ -257,10 +298,18 @@ export default function KelolaKuotaFormasiView() {
       (sum, f) => sum + hitungKuotaBulan(f, now).kuotaBulan,
       0,
     );
-    const totalOverride = formasiList.reduce(
-      (sum, f) => sum + (f.kuotaBulanan?.length || 0),
-      0,
-    );
+    const totalOverride = formasiList.reduce((sum, f) => {
+      if (Array.isArray(f.subBagian) && f.subBagian.length > 0) {
+        return (
+          sum +
+          f.subBagian.reduce(
+            (subSum, s) => subSum + (s.kuotaBulanan?.length || 0),
+            0,
+          )
+        );
+      }
+      return sum + (f.kuotaBulanan?.length || 0);
+    }, 0);
     return { totalFormasi, totalStandar, totalBulanIni, totalOverride };
   }, [formasiList, now]);
 
@@ -435,34 +484,46 @@ export default function KelolaKuotaFormasiView() {
                 </div>
 
                 {/* KUOTA STANDAR CONTROL */}
-                <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl px-3 py-2 self-start md:self-auto">
-                  <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
-                    Kuota Standar:
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={defaultDraft[item._id] ?? ""}
-                    onChange={(e) =>
-                      setDefaultDraft((prev) => ({
-                        ...prev,
-                        [item._id]: e.target.value,
-                      }))
-                    }
-                    className="w-16 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white text-center"
-                  />
-                  <button
-                    type="button"
-                    disabled={savingDefaultId === item._id}
-                    onClick={() => handleSaveDefault(item)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-semibold transition-colors disabled:opacity-50"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>
-                      {savingDefaultId === item._id ? "Menyimpan..." : "Simpan"}
+                {Array.isArray(item.subBagian) && item.subBagian.length > 0 ? (
+                  <div className="flex items-center gap-2 bg-sky-50 dark:bg-sky-950/40 border border-sky-200/80 dark:border-sky-800/70 rounded-xl px-3.5 py-2 self-start md:self-auto">
+                    <span className="text-xs font-semibold text-[#0284c7] dark:text-sky-300">
+                      Total Kuota Standar:{" "}
+                      <strong className="text-sm font-extrabold">
+                        {kuotaStandar} Kursi
+                      </strong>{" "}
+                      ({item.subBagian.length} bagian)
                     </span>
-                  </button>
-                </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 rounded-xl px-3 py-2 self-start md:self-auto">
+                    <label className="text-xs font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      Kuota Standar:
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={defaultDraft[item._id] ?? ""}
+                      onChange={(e) =>
+                        setDefaultDraft((prev) => ({
+                          ...prev,
+                          [item._id]: e.target.value,
+                        }))
+                      }
+                      className="w-16 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-bold text-slate-900 dark:text-white text-center"
+                    />
+                    <button
+                      type="button"
+                      disabled={savingDefaultId === item._id}
+                      onClick={() => handleSaveDefault(item)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>
+                        {savingDefaultId === item._id ? "Menyimpan..." : "Simpan"}
+                      </span>
+                    </button>
+                  </div>
+                )}
               </div>
 
               {/* PREVIEW 4 BULAN KE DEPAN */}
@@ -517,7 +578,224 @@ export default function KelolaKuotaFormasiView() {
                 </div>
               </div>
 
-              {/* PENYESUAIAN KUOTA PER BULAN */}
+              {/* SUB-BAGIAN BREAKDOWN (UNTUK FORMASI BERBAGIAN SEPERTI FUNGSI PENGUJIAN) */}
+              {Array.isArray(item.subBagian) && item.subBagian.length > 0 ? (
+                <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <p className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                    Pengaturan Kuota per Bagian ({item.subBagian.length} Bagian)
+                  </p>
+                  <div className="space-y-3">
+                    {item.subBagian.map((sub) => {
+                      const subKey = `${item._id}::${sub.kode}`;
+                      const subStandar = sub.kuotaDefault ?? sub.kuota ?? 3;
+                      const subBulanIni = hitungKuotaBulan(sub, now);
+                      const subOverrides = sub.kuotaBulanan || [];
+                      const subDraft = bulanDraft[subKey] || {
+                        bulan: defaultBulan,
+                        tahun: defaultTahun,
+                        kuota: String(subStandar),
+                      };
+
+                      return (
+                        <div
+                          key={sub.kode}
+                          className="rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-800/40 p-4 space-y-3"
+                        >
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div>
+                              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                                {sub.title}
+                              </h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                                {currentMonthLabel}:{" "}
+                                <strong className="text-slate-800 dark:text-slate-200">
+                                  {subBulanIni.aktif} terisi
+                                </strong>{" "}
+                                dari{" "}
+                                <strong className="text-slate-800 dark:text-slate-200">
+                                  {subBulanIni.kuotaBulan} kursi
+                                </strong>{" "}
+                                (Sisa:{" "}
+                                <strong
+                                  className={
+                                    subBulanIni.sisa === 0
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-emerald-600 dark:text-emerald-400"
+                                  }
+                                >
+                                  {subBulanIni.sisa}
+                                </strong>
+                                )
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 self-start sm:self-auto">
+                              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                                Kuota Standar:
+                              </label>
+                              <input
+                                type="number"
+                                min={0}
+                                value={defaultDraft[subKey] ?? ""}
+                                onChange={(e) =>
+                                  setDefaultDraft((prev) => ({
+                                    ...prev,
+                                    [subKey]: e.target.value,
+                                  }))
+                                }
+                                className="w-14 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-slate-900 dark:text-white text-center"
+                              />
+                              <button
+                                type="button"
+                                disabled={savingDefaultId === subKey}
+                                onClick={() => handleSaveDefault(item, sub)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0284c7] hover:bg-[#0369a1] text-white text-[11px] font-semibold transition-colors disabled:opacity-50"
+                              >
+                                <Save className="w-3 h-3" />
+                                <span>
+                                  {savingDefaultId === subKey
+                                    ? "..."
+                                    : "Simpan"}
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                            <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 p-3 space-y-2">
+                              <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1">
+                                <Plus className="w-3.5 h-3.5 text-[#0284c7]" />
+                                <span>Kuota Khusus Bulan Tertentu</span>
+                              </p>
+                              <div className="flex flex-wrap items-end gap-2">
+                                <select
+                                  value={subDraft.bulan}
+                                  onChange={(e) =>
+                                    setBulanDraft((prev) => ({
+                                      ...prev,
+                                      [subKey]: {
+                                        ...subDraft,
+                                        bulan: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="flex-1 min-w-[100px] px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
+                                >
+                                  {NAMA_BULAN.map((b) => (
+                                    <option key={b.value} value={b.value}>
+                                      {b.label}
+                                    </option>
+                                  ))}
+                                </select>
+                                <select
+                                  value={subDraft.tahun}
+                                  onChange={(e) =>
+                                    setBulanDraft((prev) => ({
+                                      ...prev,
+                                      [subKey]: {
+                                        ...subDraft,
+                                        tahun: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="w-20 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs"
+                                >
+                                  {tahunOptions.map((y) => (
+                                    <option key={y} value={y}>
+                                      {y}
+                                    </option>
+                                  ))}
+                                </select>
+                                <input
+                                  type="number"
+                                  min={0}
+                                  value={subDraft.kuota}
+                                  onChange={(e) =>
+                                    setBulanDraft((prev) => ({
+                                      ...prev,
+                                      [subKey]: {
+                                        ...subDraft,
+                                        kuota: e.target.value,
+                                      },
+                                    }))
+                                  }
+                                  className="w-16 px-2 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold text-center"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={savingBulananId === subKey}
+                                  onClick={() => handleSaveBulanan(item, sub)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>
+                                    {savingBulananId === subKey
+                                      ? "..."
+                                      : "Terapkan"}
+                                  </span>
+                                </button>
+                              </div>
+                            </div>
+
+                            <div className="rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-700 p-3 space-y-2">
+                              <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                                Penyesuaian Bulan Khusus ({subOverrides.length})
+                              </p>
+                              {subOverrides.length === 0 ? (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  Semua bulan memakai kuota standar ({subStandar}{" "}
+                                  kursi).
+                                </p>
+                              ) : (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {subOverrides.map((ov) => {
+                                    const isDel =
+                                      deletingKey === `${subKey}_${ov.bulan}`;
+                                    return (
+                                      <div
+                                        key={ov.bulan}
+                                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-[11px]"
+                                      >
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                          {formatMonthKeyLabel(
+                                            ov.bulan,
+                                            "short",
+                                          )}
+                                          :{" "}
+                                          <strong className="text-amber-700 dark:text-amber-300">
+                                            {ov.kuota}
+                                          </strong>
+                                        </span>
+                                        <button
+                                          type="button"
+                                          disabled={isDel}
+                                          onClick={() =>
+                                            handleDeleteBulanan(
+                                              item,
+                                              ov.bulan,
+                                              sub.kode,
+                                            )
+                                          }
+                                          className="text-rose-500 hover:text-rose-700 disabled:opacity-50"
+                                          title="Hapus penyesuaian"
+                                        >
+                                          <Trash2 className="w-3 h-3" />
+                                        </button>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <>
+                  {/* PENYESUAIAN KUOTA PER BULAN (FORMASI REGULER) */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-2">
                 {/* Form Tambah / Ubah Override */}
                 <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/70 dark:border-slate-700/70 p-4 space-y-3">
@@ -664,6 +942,8 @@ export default function KelolaKuotaFormasiView() {
                   )}
                 </div>
               </div>
+                </>
+              )}
             </div>
           );
         })}

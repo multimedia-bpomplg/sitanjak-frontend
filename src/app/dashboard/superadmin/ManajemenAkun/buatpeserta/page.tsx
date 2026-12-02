@@ -29,6 +29,9 @@ type PesertaAkun = {
   _id: string;
   name: string;
   email: string;
+  nim?: string;
+  nisn?: string;
+  jenjangPendidikan?: string;
   status: "Aktif" | "Nonaktif";
   periode: string;
   jurusan?: string;
@@ -215,6 +218,8 @@ export default function BuatAkunPesertaSuperadminPage() {
       return (
         item.name.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
+        (item.nim && item.nim.toLowerCase().includes(q)) ||
+        (item.nisn && item.nisn.toLowerCase().includes(q)) ||
         (item.jurusan && item.jurusan.toLowerCase().includes(q))
       );
     });
@@ -559,6 +564,15 @@ export default function BuatAkunPesertaSuperadminPage() {
                               </span>
                             )}
                           </div>
+                          {(item.nim || item.nisn) && (
+                            <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                              {item.jenjangPendidikan === "SMA/SMK" ||
+                              (!item.nim && item.nisn)
+                                ? "NISN"
+                                : "NIM"}
+                              : {item.nim || item.nisn}
+                            </p>
+                          )}
                           {item.jurusan && item.jurusan !== "-" ? (
                             <p className="text-[11px] text-slate-400 inline-flex items-center gap-1 truncate max-w-52">
                               <GraduationCap className="w-3 h-3 shrink-0" />
@@ -781,6 +795,19 @@ export default function BuatAkunPesertaSuperadminPage() {
                 </p>
               </div>
 
+              {(selected.nim || selected.nisn) && (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    {selected.jenjangPendidikan === "SMA/SMK" ||
+                    (!selected.nim && selected.nisn)
+                      ? "NISN"
+                      : "NIM"}
+                  </p>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">
+                    {selected.nim || selected.nisn}
+                  </p>
+                </div>
+              )}
               {selected.jurusan && selected.jurusan !== "-" && (
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                   <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">

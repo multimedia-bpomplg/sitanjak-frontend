@@ -33,9 +33,12 @@ import { FaMars, FaVenus } from "react-icons/fa";
 import {
   fetchFormasi,
   IFormasi,
+  ISubBagianFormasi,
   hitungKuotaBulan,
   simulasiKuotaBulanan,
   cekSlotMagangByBulan,
+  resolveFormasiTarget,
+  formatPosisiLabel,
 } from "@/services/formasiService";
 import { useSearchParams } from "next/navigation";
 import CalendarPopup from "@/components/calendar/CalendarPopup";
@@ -216,6 +219,7 @@ type Wilayah = {
 type Peserta = {
   nama: string;
   posisi: string;
+  subPosisi: string;
 
   asalJenis: "Universitas" | "SMK" | "Instansi" | "";
   asalNama: string;
@@ -247,6 +251,7 @@ type Peserta = {
 const buatPesertaKosong = (): Peserta => ({
   nama: "",
   posisi: "",
+  subPosisi: "",
 
   asalJenis: "",
   asalNama: "",
@@ -297,6 +302,7 @@ function PendaftaranForm() {
   const [showSuccess, setShowSuccess] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [selectedFormasi, setSelectedFormasi] = useState<IFormasi | null>(null);
+  const [calendarSubKode, setCalendarSubKode] = useState<string | null>(null);
   const [formasiList, setFormasiList] = useState<IFormasi[]>([]);
   const [, setLoadingFormasi] = useState(true);
 
@@ -309,7 +315,7 @@ function PendaftaranForm() {
 
   /* ================== Slot Prediksi Magang Per Peserta ================== */
   const slotChecks = useMemo(() => {
-    return peserta.map((p) => {
+    return peserta.map((p, i) => {
       if (
         !p.posisi ||
         !p.tanggalMulaiMagang ||
@@ -322,15 +328,69 @@ function PendaftaranForm() {
       const formasi = formasiList.find((f) => f.title === p.posisi);
       if (!formasi) return null;
 
+      const hasSubBagian =
+        Array.isArray(formasi.subBagian) && formasi.subBagian.length > 0;
+      if (hasSubBagian && !p.subPosisi) {
+        return null;
+      }
+
+      const target = resolveFormasiTarget(formasi, p.subPosisi);
+
+      // Hitung anggota lain dalam pengajuan kelompok yang memilih formasi/sub-bagian & rentang tanggal bertumpukan
+      const extraSameTarget = peserta.reduce((acc, other, j) => {
+        if (j === i) return acc;
+        if (other.posisi !== p.posisi) return acc;
+        if (hasSubBagian && other.subPosisi !== p.subPosisi) return acc;
+        if (!other.tanggalMulaiMagang || !other.tanggalSelesaiMagang) return acc;
+        const overlap =
+          other.tanggalMulaiMagang <= p.tanggalSelesaiMagang &&
+          other.tanggalSelesaiMagang >= p.tanggalMulaiMagang;
+        return overlap ? acc + 1 : acc;
+      }, 0);
+
+      const extraSameParent = peserta.reduce((acc, other, j) => {
+        if (j === i) return acc;
+        if (other.posisi !== p.posisi) return acc;
+        if (!other.tanggalMulaiMagang || !other.tanggalSelesaiMagang) return acc;
+        const overlap =
+          other.tanggalMulaiMagang <= p.tanggalSelesaiMagang &&
+          other.tanggalSelesaiMagang >= p.tanggalMulaiMagang;
+        return overlap ? acc + 1 : acc;
+      }, 0);
+
+      const subResult = cekSlotMagangByBulan(
+        target,
+        p.tanggalMulaiMagang,
+        p.tanggalSelesaiMagang,
+        extraSameTarget,
+      );
+
+      if (!hasSubBagian) {
+        return {
+          posisi: formatPosisiLabel(p.posisi, p.subPosisi),
+          mulai: p.tanggalMulaiMagang,
+          selesai: p.tanggalSelesaiMagang,
+          ...subResult,
+        };
+      }
+
+      const parentResult = cekSlotMagangByBulan(
+        formasi,
+        p.tanggalMulaiMagang,
+        p.tanggalSelesaiMagang,
+        extraSameParent,
+      );
+
+      const penuh = subResult.penuh || parentResult.penuh;
       return {
-        posisi: p.posisi,
+        posisi: formatPosisiLabel(p.posisi, p.subPosisi),
         mulai: p.tanggalMulaiMagang,
         selesai: p.tanggalSelesaiMagang,
-        ...cekSlotMagangByBulan(
-          formasi,
-          p.tanggalMulaiMagang,
-          p.tanggalSelesaiMagang,
-        ),
+        aktif: subResult.aktif,
+        kuota: subResult.kuota,
+        sisa: subResult.sisa,
+        penuh,
+        bulanPenuh: subResult.bulanPenuh || parentResult.bulanPenuh,
       };
     });
   }, [peserta, formasiList]);
@@ -365,6 +425,12 @@ function PendaftaranForm() {
         data[i] = { ...data[i], kota: value, kotaId: id };
       } else if (key === "kecamatan" && id) {
         data[i] = { ...data[i], kecamatan: value, kecamatanId: id };
+      } else if (key === "posisi") {
+        data[i] = {
+          ...data[i],
+          posisi: value,
+          subPosisi: data[i].posisi === value ? data[i].subPosisi : "",
+        };
       } else {
         data[i] = { ...data[i], [key]: value };
       }
@@ -452,6 +518,14 @@ function PendaftaranForm() {
     peserta.forEach((p, i) => {
       if (!p.nama) newErrors[`nama-${i}`] = true;
       if (!p.posisi) newErrors[`posisi-${i}`] = true;
+      const chosenFormasi = formasiList.find((f) => f.title === p.posisi);
+      if (
+        chosenFormasi?.subBagian &&
+        chosenFormasi.subBagian.length > 0 &&
+        !p.subPosisi
+      ) {
+        newErrors[`subPosisi-${i}`] = true;
+      }
 
       if (!p.tanggalMulaiMagang) newErrors[`tanggalMulaiMagang-${i}`] = true;
       const todayStr = new Date().toISOString().split("T")[0];
@@ -613,7 +687,7 @@ function PendaftaranForm() {
         },
       );
 
-      await res.json();
+      const resJson = await res.json().catch(() => null);
 
       if (res.ok) {
         toast.dismiss(toastId);
@@ -625,10 +699,10 @@ function PendaftaranForm() {
         setErrors({});
       } else {
         toast.update(toastId, {
-          render: "Gagal mengirim pendaftaran",
+          render: resJson?.message || "Gagal mengirim pendaftaran",
           type: "error",
           isLoading: false,
-          autoClose: 3000,
+          autoClose: 4000,
         });
       }
     } catch {
@@ -961,6 +1035,7 @@ function PendaftaranForm() {
                           key={item._id}
                           onClick={() => {
                             setSelectedFormasi(item);
+                            setCalendarSubKode(null);
                             setCalendarOpen(true);
                           }}
                           className={`group relative rounded-xl sm:rounded-2xl p-3.5 sm:p-5 border transition-all cursor-pointer flex flex-col justify-between ${
@@ -1084,6 +1159,7 @@ function PendaftaranForm() {
                                 setErrors((p) => ({
                                   ...p,
                                   [`posisi-${i}`]: false,
+                                  [`subPosisi-${i}`]: false,
                                 }));
                               }}
                               className={`w-full py-1.5 sm:py-2 rounded-lg sm:rounded-xl text-xs font-semibold transition-all ${
@@ -1100,6 +1176,7 @@ function PendaftaranForm() {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 setSelectedFormasi(item);
+                                setCalendarSubKode(null);
                                 setCalendarOpen(true);
                               }}
                               className="w-full py-1 text-[11px] text-slate-500 hover:text-[#0088FF] flex items-center justify-center gap-1 transition-colors"
@@ -1118,6 +1195,176 @@ function PendaftaranForm() {
                       * Posisi magang wajib dipilih untuk Peserta {i + 1}
                     </p>
                   )}
+
+                  {/* SUB-PILIHAN BAGIAN / LABORATORIUM (KHUSUS FORMASI YANG MEMILIKI SUB-BAGIAN SEPERTI FUNGSI PENGUJIAN) */}
+                  {(() => {
+                    const selectedParent = formasiList.find(
+                      (f) => f.title === peserta[i].posisi,
+                    );
+                    const subBagianList = Array.isArray(
+                      selectedParent?.subBagian,
+                    )
+                      ? selectedParent.subBagian
+                      : [];
+                    if (!selectedParent || subBagianList.length === 0) {
+                      return null;
+                    }
+
+                    return (
+                      <div
+                        className={`mt-4 sm:mt-5 rounded-xl sm:rounded-2xl border p-3.5 sm:p-5 bg-blue-50/35 ${
+                          errors[`subPosisi-${i}`]
+                            ? "border-rose-400 ring-1 ring-rose-300"
+                            : "border-blue-200/80"
+                        }`}
+                      >
+                        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-3">
+                          <div>
+                            <label className="text-xs sm:text-sm font-bold text-[#0B1B3D]">
+                              Pilih Bagian / Laboratorium{" "}
+                              {selectedParent.title}{" "}
+                              <span className="text-rose-500">*</span>
+                            </label>
+                            <p className="text-[11px] sm:text-xs text-slate-500 mt-0.5">
+                              Pilih salah satu bagian laboratorium di{" "}
+                              {selectedParent.title} sesuai kuota masing-masing.
+                            </p>
+                          </div>
+                          {peserta[i].subPosisi && (
+                            <span className="self-start sm:self-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#0088FF] text-white shrink-0">
+                              ✓ {peserta[i].subPosisi}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-3">
+                          {subBagianList.map((sub: ISubBagianFormasi) => {
+                            const subQuota = hitungKuotaBulan(sub);
+                            const subStatus = getStatusKuota(
+                              subQuota.sisa,
+                              subQuota.kuotaBulan,
+                            );
+                            const isSubSelected =
+                              peserta[i].subPosisi === sub.title;
+
+                            return (
+                              <div
+                                key={sub.kode}
+                                onClick={() => {
+                                  update(i, "subPosisi", sub.title);
+                                  setErrors((p) => ({
+                                    ...p,
+                                    [`subPosisi-${i}`]: false,
+                                  }));
+                                }}
+                                className={`rounded-xl p-3 sm:p-3.5 border transition-all cursor-pointer flex flex-col justify-between bg-white ${
+                                  isSubSelected
+                                    ? "border-[#0088FF] ring-2 ring-[#0088FF] shadow-xs"
+                                    : "border-slate-200 hover:border-[#0088FF]/50"
+                                }`}
+                              >
+                                <div>
+                                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <span
+                                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${subStatus.badge}`}
+                                    >
+                                      {subStatus.label}
+                                    </span>
+                                    <span className="text-[11px] font-bold text-slate-700">
+                                      <span
+                                        className={
+                                          subQuota.sisa === 0
+                                            ? "text-rose-600"
+                                            : "text-[#0088FF]"
+                                        }
+                                      >
+                                        {subQuota.sisa}
+                                      </span>
+                                      /{subQuota.kuotaBulan} kursi
+                                    </span>
+                                  </div>
+
+                                  <h4 className="font-bold text-slate-800 text-xs sm:text-[13px] leading-snug mb-2">
+                                    {sub.title}
+                                  </h4>
+
+                                  <div className="grid grid-cols-2 gap-1 mb-2.5">
+                                    {simulasiKuotaBulanan(sub).map(
+                                      (sim, sIdx) => (
+                                        <div
+                                          key={sIdx}
+                                          className="bg-slate-50 border border-slate-200/70 rounded-lg px-2 py-1 flex items-center justify-between text-[10px]"
+                                        >
+                                          <span className="text-slate-600 font-medium truncate">
+                                            {sim.bulanSingkat}
+                                          </span>
+                                          <span
+                                            className={`font-bold shrink-0 ${
+                                              sim.sisaKuota === 0
+                                                ? "text-rose-600"
+                                                : "text-[#0088FF]"
+                                            }`}
+                                          >
+                                            {sim.sisaKuota === 0
+                                              ? "Penuh"
+                                              : `${sim.sisaKuota} K`}
+                                          </span>
+                                        </div>
+                                      ),
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="space-y-1 pt-2 border-t border-slate-100">
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      update(i, "subPosisi", sub.title);
+                                      setErrors((p) => ({
+                                        ...p,
+                                        [`subPosisi-${i}`]: false,
+                                      }));
+                                    }}
+                                    className={`w-full py-1.5 rounded-lg text-[11px] font-semibold transition ${
+                                      isSubSelected
+                                        ? "bg-[#0088FF] text-white"
+                                        : "bg-slate-100 hover:bg-slate-200 text-slate-700"
+                                    }`}
+                                  >
+                                    {isSubSelected
+                                      ? "✓ Bagian Terpilih"
+                                      : "Pilih Bagian Ini"}
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setSelectedFormasi(selectedParent);
+                                      setCalendarSubKode(sub.kode);
+                                      setCalendarOpen(true);
+                                    }}
+                                    className="w-full py-0.5 text-[10.5px] text-slate-500 hover:text-[#0088FF] flex items-center justify-center gap-1"
+                                  >
+                                    <HiOutlineCalendar className="text-xs" />
+                                    <span>Cek Jadwal Bagian</span>
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        {errors[`subPosisi-${i}`] && (
+                          <p className="text-xs text-rose-500 mt-2.5 font-medium">
+                            * Bagian laboratorium {selectedParent.title} wajib
+                            dipilih untuk Peserta {i + 1}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
 
                 {/* SUB-SEKSI B: PERIODE MAGANG */}
@@ -2274,6 +2521,7 @@ function PendaftaranForm() {
         isOpen={calendarOpen}
         onClose={() => setCalendarOpen(false)}
         formasi={selectedFormasi}
+        initialSubKode={calendarSubKode}
       />
     </>
   );

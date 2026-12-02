@@ -26,6 +26,7 @@ import {
 type RiwayatPesertaItem = {
   nama?: string;
   posisi?: string;
+  subPosisi?: string;
   tanggalMulaiMagang?: string;
   tanggalSelesaiMagang?: string;
   asal?: {
@@ -455,7 +456,9 @@ export default function RiwayatPendaftaran() {
                               {p.nama}
                             </h4>
                             <p className="text-xs text-[#0088FF] font-semibold mt-0.5">
-                              {p.posisi}
+                              {p.subPosisi
+                                ? `${p.posisi} (${p.subPosisi})`
+                                : p.posisi}
                             </p>
                           </div>
                         </div>

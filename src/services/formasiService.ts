@@ -5,12 +5,27 @@ export interface IKuotaBulanan {
   kuota: number;
 }
 
+export interface ISubBagianFormasi {
+  kode: string;
+  title: string;
+  kuota: number;
+  kuotaDefault?: number;
+  kuotaBulanan?: IKuotaBulanan[];
+  jumlahPendaftar: number;
+  jumlahSelesaiMagang?: number;
+  sisaKuota: number;
+  statusMagang?: string[];
+  tanggalMulaiMagang?: string[];
+  tanggalSelesaiMagang?: string[];
+}
+
 export interface IFormasi {
   _id: string;
   title: string;
   kuota: number;
   kuotaDefault?: number;
   kuotaBulanan?: IKuotaBulanan[];
+  subBagian?: ISubBagianFormasi[];
   jumlahPendaftar: number;
   sisaKuota: number;
   kode: string;
@@ -22,6 +37,45 @@ export interface IFormasi {
   statusMagang?: string[];
   tanggalMulaiMagang?: string[];
   tanggalSelesaiMagang?: string[];
+}
+
+export type FormasiQuotaTarget = Pick<
+  IFormasi,
+  | "title"
+  | "kode"
+  | "kuota"
+  | "kuotaDefault"
+  | "kuotaBulanan"
+  | "sisaKuota"
+  | "statusMagang"
+  | "tanggalMulaiMagang"
+  | "tanggalSelesaiMagang"
+>;
+
+export function formatPosisiLabel(
+  posisi?: string | null,
+  subPosisi?: string | null,
+): string {
+  const p = (posisi || "").trim();
+  const sp = (subPosisi || "").trim();
+  if (!p) return "-";
+  return sp ? `${p} (${sp})` : p;
+}
+
+export function resolveFormasiTarget(
+  formasi: IFormasi,
+  subPosisi?: string | null,
+): FormasiQuotaTarget {
+  const sp = (subPosisi || "").trim().toLowerCase();
+  if (sp && Array.isArray(formasi.subBagian) && formasi.subBagian.length > 0) {
+    const matched = formasi.subBagian.find(
+      (s) =>
+        s.title.trim().toLowerCase() === sp ||
+        s.kode.trim().toLowerCase() === sp,
+    );
+    if (matched) return matched;
+  }
+  return formasi;
 }
 
 export interface SimulasiKuotaBulanItem {
@@ -66,7 +120,11 @@ export const createFormasi = async (payload: {
 
 export const updateKuotaFormasi = async (
   id: string,
-  payload: { kuota?: number; kuotaBulanan?: IKuotaBulanan[] },
+  payload: {
+    kuota?: number;
+    kuotaBulanan?: IKuotaBulanan[];
+    subBagianKode?: string;
+  },
 ) => {
   const res = await axios.put(
     `${process.env.NEXT_PUBLIC_API_URL}/formasi/${id}`,
@@ -80,19 +138,27 @@ export const upsertKuotaBulanan = async (
   id: string,
   bulan: string,
   kuota: number,
+  subBagianKode?: string,
 ) => {
   const res = await axios.put(
     `${process.env.NEXT_PUBLIC_API_URL}/formasi/${id}/kuota-bulanan`,
-    { bulan, kuota },
+    { bulan, kuota, ...(subBagianKode ? { subBagianKode } : {}) },
     { headers: getAuthHeaders() },
   );
   return res.data;
 };
 
-export const deleteKuotaBulanan = async (id: string, bulan: string) => {
+export const deleteKuotaBulanan = async (
+  id: string,
+  bulan: string,
+  subBagianKode?: string,
+) => {
   const res = await axios.delete(
     `${process.env.NEXT_PUBLIC_API_URL}/formasi/${id}/kuota-bulanan/${bulan}`,
-    { headers: getAuthHeaders() },
+    {
+      headers: getAuthHeaders(),
+      ...(subBagianKode ? { params: { subBagianKode } } : {}),
+    },
   );
   return res.data;
 };
@@ -159,7 +225,7 @@ export function getOverlappingMonthKeys(
 }
 
 export function hitungAktifDiBulan(
-  formasi: IFormasi,
+  formasi: FormasiQuotaTarget,
   monthStart: Date,
   monthEnd: Date,
 ): number {
@@ -178,7 +244,7 @@ export function hitungAktifDiBulan(
 }
 
 export function hitungKuotaBulan(
-  formasi: IFormasi,
+  formasi: FormasiQuotaTarget,
   targetDate: Date = new Date(),
 ) {
   const monthStart = new Date(
@@ -205,7 +271,7 @@ export function hitungKuotaBulan(
 }
 
 export function simulasiKuotaBulanan(
-  formasi: IFormasi,
+  formasi: FormasiQuotaTarget,
   jumlahBulan = 4,
 ): SimulasiKuotaBulanItem[] {
   const hasil: SimulasiKuotaBulanItem[] = [];
@@ -246,9 +312,10 @@ export function simulasiKuotaBulanan(
 }
 
 export function cekSlotMagangByBulan(
-  formasi: IFormasi,
+  formasi: FormasiQuotaTarget,
   mulai: string,
   selesai: string,
+  extraPendingInSamePeriod = 0,
 ) {
   const newStart = parseLocalDate(mulai);
   const newEnd = parseLocalDate(selesai);
@@ -303,7 +370,7 @@ export function cekSlotMagangByBulan(
       maxAktif = aktifBulanIni;
     }
 
-    if (aktifBulanIni >= kuotaBulan && !bulanPenuh) {
+    if (aktifBulanIni + extraPendingInSamePeriod >= kuotaBulan && !bulanPenuh) {
       bulanPenuh = formatMonthKeyLabel(monthKey, "long");
     }
   }
@@ -322,6 +389,7 @@ export function cekSlotMagangByBulan(
 export function validasiApprovalFormasi(
   pesertaList: Array<{
     posisi?: string;
+    subPosisi?: string;
     tanggalMulaiMagang?: string;
     tanggalSelesaiMagang?: string;
   }>,
@@ -329,8 +397,9 @@ export function validasiApprovalFormasi(
 ): string | null {
   const normalize = (val?: string) => (val || "").trim().toLowerCase();
 
-  // Hitung kebutuhan peserta per formasi per bulan
+  // Hitung kebutuhan peserta per formasi & per sub-bagian per bulan
   const neededByFormasiMonth = new Map<string, Map<string, number>>();
+  const neededBySubMonth = new Map<string, Map<string, number>>();
   const neededFallbackCount = new Map<string, number>();
 
   for (const p of pesertaList) {
@@ -363,6 +432,44 @@ export function validasiApprovalFormasi(
     const monthMap = neededByFormasiMonth.get(formasi._id)!;
     for (const mk of monthKeys) {
       monthMap.set(mk, (monthMap.get(mk) || 0) + 1);
+    }
+
+    const subKeyRaw = normalize(p.subPosisi);
+    if (subKeyRaw && Array.isArray(formasi.subBagian)) {
+      const matchedSub = formasi.subBagian.find(
+        (s) =>
+          normalize(s.title) === subKeyRaw || normalize(s.kode) === subKeyRaw,
+      );
+      if (matchedSub) {
+        const subMapKey = `${formasi._id}::${matchedSub.kode}`;
+        if (!neededBySubMonth.has(subMapKey)) {
+          neededBySubMonth.set(subMapKey, new Map());
+        }
+        const subMonthMap = neededBySubMonth.get(subMapKey)!;
+        for (const mk of monthKeys) {
+          subMonthMap.set(mk, (subMonthMap.get(mk) || 0) + 1);
+        }
+      }
+    }
+  }
+
+  for (const [subMapKey, monthMap] of neededBySubMonth.entries()) {
+    const [formasiId, subKode] = subMapKey.split("::");
+    const formasi = formasiList.find((f) => f._id === formasiId);
+    const sub = formasi?.subBagian?.find((s) => s.kode === subKode);
+    if (!formasi || !sub) continue;
+
+    for (const [monthKey, neededCount] of monthMap.entries()) {
+      const [y, m] = monthKey.split("-").map(Number);
+      const mStart = new Date(y, m - 1, 1);
+      const mEnd = new Date(y, m, 0);
+      const kuotaBulan = getKuotaUntukBulan(sub, monthKey);
+      const terisiBulan = hitungAktifDiBulan(sub, mStart, mEnd);
+      const sisaBulan = Math.max(0, kuotaBulan - terisiBulan);
+
+      if (sisaBulan < neededCount) {
+        return `Kuota bagian "${sub.title}" (${formasi.title}) pada bulan ${formatMonthKeyLabel(monthKey, "long")} tidak mencukupi (tersisa ${sisaBulan} dari ${kuotaBulan}, dibutuhkan ${neededCount}).`;
+      }
     }
   }
 

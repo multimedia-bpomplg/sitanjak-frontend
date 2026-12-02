@@ -7,7 +7,10 @@ export type PesertaPdfItem = {
   nama: string;
   email: string;
   wa?: string;
+  nim?: string;
+  nisn?: string;
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
   kategoriMagang?: "PKPA" | "Reguler";
   kategori?: string;
@@ -395,9 +398,17 @@ export async function downloadPesertaLengkapPdf(
     ]);
 
     const rightPrepared = prepareRows([
-      { label: "Posisi", value: p.posisi || "-" },
+      {
+        label: "Posisi",
+        value: p.subPosisi ? `${p.posisi} (${p.subPosisi})` : p.posisi || "-",
+      },
       { label: "Jurusan", value: p.jurusan || "-" },
       { label: "Asal Institusi", value: formatAsalInstitusi(p.asal) },
+      {
+        label:
+          p.asal?.jenis === "SMK" || (!p.nim && p.nisn) ? "NISN" : "NIM",
+        value: p.nim || p.nisn || "-",
+      },
       { label: "Kategori", value: `${programLabel} • ${kategoriLabel}` },
       { label: "Periode Magang", value: periodeText },
       { label: "Status Magang", value: statusLabel },

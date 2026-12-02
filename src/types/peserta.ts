@@ -3,8 +3,11 @@ export type Peserta = {
   nama: string;
   email: string;
   wa: string;
+  nim?: string;
+  nisn?: string;
 
   posisi: string;
+  subPosisi?: string;
   jurusan?: string;
   kategoriMagang?: "PKPA" | "Reguler";
   asal?: {

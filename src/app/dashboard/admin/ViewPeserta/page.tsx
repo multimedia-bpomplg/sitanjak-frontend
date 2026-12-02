@@ -12,6 +12,7 @@ import {
   Download,
   Eye,
   FileCheck2,
+  FileSpreadsheet,
   GraduationCap,
   RefreshCw,
   RotateCcw,
@@ -38,8 +39,9 @@ import {
   matchesPeriodeFilter,
 } from "@/lib/pesertaFilter";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { downloadPesertaExcelMatrix } from "@/lib/pesertaExcel";
 import { downloadPesertaLengkapPdf } from "@/lib/pesertaPdf";
-import { fetchFormasi } from "@/services/formasiService";
+import { fetchFormasi, formatPosisiLabel } from "@/services/formasiService";
 
 /* ================= TYPES & CONSTANTS ================= */
 
@@ -161,6 +163,7 @@ export default function ViewPesertaAdminPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportingExcel, setExportingExcel] = useState(false);
 
   const [search, setSearch] = useState("");
   const [filterTab, setFilterTab] = useState<FilterTab>("Semua");
@@ -387,8 +390,11 @@ export default function ViewPesertaAdminPage() {
       return (
         p.nama?.toLowerCase().includes(q) ||
         p.email?.toLowerCase().includes(q) ||
+        p.nim?.toLowerCase().includes(q) ||
+        p.nisn?.toLowerCase().includes(q) ||
         p.wa?.toLowerCase().includes(q) ||
         p.posisi?.toLowerCase().includes(q) ||
+        p.subPosisi?.toLowerCase().includes(q) ||
         p.jurusan?.toLowerCase().includes(q) ||
         p.mentor?.name?.toLowerCase().includes(q)
       );
@@ -500,6 +506,46 @@ export default function ViewPesertaAdminPage() {
     }
   };
 
+  const handleDownloadExcel = async () => {
+    if (filteredData.length === 0) {
+      showToast.error("Tidak ada data peserta untuk diunduh");
+      return;
+    }
+
+    try {
+      setExportingExcel(true);
+      const user = getJwtUserSummary();
+      const filterSummary = buildPesertaFilterSummary({
+        filterTab,
+        filterMentor,
+        mentorOptions,
+        filterFormasi,
+        formasiOptions,
+        filterBulan,
+        filterTahun,
+        search,
+      });
+
+      await downloadPesertaExcelMatrix(
+        filteredData.map((p) => ({
+          ...p,
+          statusMagang: getEffectiveStatusMagang(p),
+        })),
+        {
+          roleLabel: user.name ? `${user.name} (Admin)` : "Admin",
+          filterSummary,
+          fileName: `Matrik-Monitoring-Peserta-Magang-Admin-${new Date().toISOString().slice(0, 10)}.xlsx`,
+        },
+      );
+      showToast.success("Excel matrik data peserta berhasil diunduh");
+    } catch (err) {
+      console.error("Error export Excel peserta admin:", err);
+      showToast.error("Gagal membuat file Excel data peserta");
+    } finally {
+      setExportingExcel(false);
+    }
+  };
+
   /* ================= RENDER ================= */
 
   if (loading) {
@@ -538,6 +584,16 @@ export default function ViewPesertaAdminPage() {
               className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
             />
             Refresh
+          </button>
+
+          <button
+            type="button"
+            onClick={handleDownloadExcel}
+            disabled={exportingExcel || filteredData.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition disabled:opacity-60 disabled:cursor-not-allowed"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            {exportingExcel ? "Menyiapkan Excel..." : "Unduh Excel"}
           </button>
 
           <button
@@ -963,6 +1019,14 @@ export default function ViewPesertaAdminPage() {
                             <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                               {p.email}
                             </p>
+                            {(p.nim || p.nisn) && (
+                              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate mt-0.5">
+                                {p.asal?.jenis === "SMK" || (!p.nim && p.nisn)
+                                  ? "NISN"
+                                  : "NIM"}
+                                : {p.nim || p.nisn}
+                              </p>
+                            )}
                             <div className="flex flex-wrap items-center gap-2 mt-1">
                               <span className="text-[11px] text-slate-400">
                                 {p.wa}
@@ -988,7 +1052,9 @@ export default function ViewPesertaAdminPage() {
                         <div className="space-y-1 text-xs">
                           <p className="font-semibold text-slate-800 dark:text-slate-100 inline-flex items-center gap-1.5">
                             <Briefcase className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
-                            <span>{p.posisi || "-"}</span>
+                            <span>
+                              {formatPosisiLabel(p.posisi, p.subPosisi)}
+                            </span>
                           </p>
                           <p className="text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
                             <GraduationCap className="w-3.5 h-3.5 text-slate-400 shrink-0" />
