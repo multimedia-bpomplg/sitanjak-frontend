@@ -6,6 +6,7 @@ import {
   Award,
   Briefcase,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   Clock,
   Download,
@@ -51,6 +52,7 @@ type SuratSelesaiItem = {
 type FilterTab =
   | "Semua"
   | "Sedang Magang"
+  | "Akan Selesai (H-10)"
   | "Belum Waktu Magang"
   | "Selesai"
   | "Tanpa Mentor";
@@ -62,15 +64,60 @@ function getTodayWibIso(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
 }
 
+function toWibIsoDate(value?: string | null): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const date = new Date(trimmed);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleDateString("en-CA", { timeZone: "Asia/Jakarta" });
+}
+
+function diffCalendarDaysIso(
+  targetIso: string,
+  baseIso: string,
+): number | null {
+  const [ty, tm, td] = targetIso.split("-").map(Number);
+  const [by, bm, bd] = baseIso.split("-").map(Number);
+  if (!ty || !tm || !td || !by || !bm || !bd) return null;
+  const targetUtc = Date.UTC(ty, tm - 1, td);
+  const baseUtc = Date.UTC(by, bm - 1, bd);
+  return Math.round((targetUtc - baseUtc) / (1000 * 60 * 60 * 24));
+}
+
 function getEffectiveStatusMagang(p: PesertaDisetujuiItem): string {
+  if (p.statusMagang === "Selesai Magang") return "Selesai";
   if (p.statusMagang === "Tidak Magang") return "Tidak Magang";
-  if (p.tanggalMulaiMagang && p.tanggalSelesaiMagang) {
+  const startIso = toWibIsoDate(p.tanggalMulaiMagang);
+  const endIso = toWibIsoDate(p.tanggalSelesaiMagang);
+  if (startIso && endIso) {
     const todayIso = getTodayWibIso();
-    if (todayIso < p.tanggalMulaiMagang) return "Belum Waktu Magang";
-    if (todayIso <= p.tanggalSelesaiMagang) return "Sedang Magang";
+    if (todayIso < startIso) return "Belum Waktu Magang";
+    if (todayIso <= endIso) return "Sedang Magang";
     return "Selesai";
   }
   return p.statusMagang || "Menunggu";
+}
+
+function getSisaHariAkanSelesai(p: PesertaDisetujuiItem): number | null {
+  if (getEffectiveStatusMagang(p) !== "Sedang Magang") return null;
+  const endIso = toWibIsoDate(p.tanggalSelesaiMagang);
+  if (!endIso) return null;
+  const sisaHari = diffCalendarDaysIso(endIso, getTodayWibIso());
+  if (sisaHari === null || sisaHari < 0 || sisaHari > 10) return null;
+  return sisaHari;
+}
+
+function getSisaHariBadgeClass(sisaHari: number): string {
+  if (sisaHari === 0) {
+    return "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800";
+  }
+  if (sisaHari <= 3) {
+    return "bg-orange-50 text-orange-700 border-orange-200 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800";
+  }
+  return "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800";
 }
 
 function getStatusBadgeClass(status: string) {
@@ -187,6 +234,14 @@ export default function ViewPesertaAdminPage() {
   }, []);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("filter") === "akan-selesai") {
+      setFilterTab("Akan Selesai (H-10)");
+      setCurrentPage(1);
+    }
+  }, []);
+
+  useEffect(() => {
     fetchPeserta();
     fetchFormasi()
       .then((list) => {
@@ -205,6 +260,10 @@ export default function ViewPesertaAdminPage() {
     let selesai = 0;
     let tanpaMentor = 0;
     let suratTerkirim = 0;
+    const akanSelesaiList: Array<{
+      peserta: PesertaDisetujuiItem;
+      sisaHari: number;
+    }> = [];
 
     for (const p of data) {
       const effectiveStatus = getEffectiveStatusMagang(p);
@@ -212,21 +271,40 @@ export default function ViewPesertaAdminPage() {
       else if (effectiveStatus === "Belum Waktu Magang") belumMulai += 1;
       else if (effectiveStatus === "Selesai") selesai += 1;
 
+      const sisaHari = getSisaHariAkanSelesai(p);
+      if (sisaHari !== null) {
+        akanSelesaiList.push({ peserta: p, sisaHari });
+      }
+
       if (!p.mentor) tanpaMentor += 1;
       if (p.email && suratSelesaiMap[p.email.trim().toLowerCase()]) {
         suratTerkirim += 1;
       }
     }
 
+    akanSelesaiList.sort(
+      (a, b) =>
+        a.sisaHari - b.sisaHari ||
+        a.peserta.nama.localeCompare(b.peserta.nama, "id-ID"),
+    );
+
+    const akanSelesaiBelumDokumen = akanSelesaiList.filter(({ peserta }) => {
+      const emailKey = peserta.email?.trim().toLowerCase() || "";
+      return !suratSelesaiMap[emailKey] || !sertifikatMap[emailKey];
+    }).length;
+
     return {
       Semua: data.length,
       "Sedang Magang": sedangMagang,
+      "Akan Selesai (H-10)": akanSelesaiList.length,
       "Belum Waktu Magang": belumMulai,
       Selesai: selesai,
       "Tanpa Mentor": tanpaMentor,
       suratTerkirim,
+      akanSelesaiList,
+      akanSelesaiBelumDokumen,
     };
-  }, [data, suratSelesaiMap]);
+  }, [data, suratSelesaiMap, sertifikatMap]);
 
   const mentorOptions = useMemo(() => {
     const map = new Map<string, string>();
@@ -265,13 +343,20 @@ export default function ViewPesertaAdminPage() {
   const filteredData = useMemo(() => {
     const q = search.trim().toLowerCase();
 
-    return data.filter((p) => {
+    const filtered = data.filter((p) => {
       const effectiveStatus = getEffectiveStatusMagang(p);
 
       if (filterTab === "Tanpa Mentor" && p.mentor) return false;
       if (
+        filterTab === "Akan Selesai (H-10)" &&
+        getSisaHariAkanSelesai(p) === null
+      ) {
+        return false;
+      }
+      if (
         filterTab !== "Semua" &&
         filterTab !== "Tanpa Mentor" &&
+        filterTab !== "Akan Selesai (H-10)" &&
         effectiveStatus !== filterTab
       ) {
         return false;
@@ -308,6 +393,16 @@ export default function ViewPesertaAdminPage() {
         p.mentor?.name?.toLowerCase().includes(q)
       );
     });
+
+    if (filterTab === "Akan Selesai (H-10)") {
+      return [...filtered].sort((a, b) => {
+        const sa = getSisaHariAkanSelesai(a) ?? 99;
+        const sb = getSisaHariAkanSelesai(b) ?? 99;
+        return sa - sb || a.nama.localeCompare(b.nama, "id-ID");
+      });
+    }
+
+    return filtered;
   }, [
     data,
     search,
@@ -516,24 +611,57 @@ export default function ViewPesertaAdminPage() {
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+        <button
+          type="button"
+          onClick={() => {
+            setFilterTab(
+              filterTab === "Akan Selesai (H-10)"
+                ? "Semua"
+                : "Akan Selesai (H-10)",
+            );
+            setCurrentPage(1);
+          }}
+          className={`text-left rounded-2xl p-5 bg-white dark:bg-slate-900 border shadow-xs transition hover:shadow-md hover:-translate-y-0.5 cursor-pointer ${
+            filterTab === "Akan Selesai (H-10)"
+              ? "border-orange-400 ring-2 ring-orange-200 dark:border-orange-600 dark:ring-orange-900/50"
+              : stats["Akan Selesai (H-10)"] > 0
+                ? "border-orange-200/90 dark:border-orange-800/70"
+                : "border-slate-200 dark:border-slate-800"
+          }`}
+        >
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Selesai / Tanpa Mentor
+                Peserta Akan Selesai (H-10)
               </p>
-              <p className="text-3xl font-extrabold text-[#0284c7] dark:text-sky-400 tracking-tight mt-2">
-                {stats.Selesai}
+              <p
+                className={`text-3xl font-extrabold tracking-tight mt-2 ${
+                  stats["Akan Selesai (H-10)"] > 0
+                    ? "text-orange-600 dark:text-orange-400"
+                    : "text-slate-900 dark:text-white"
+                }`}
+              >
+                {stats["Akan Selesai (H-10)"]}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                {stats["Tanpa Mentor"]} peserta belum memiliki mentor
+                {stats["Akan Selesai (H-10)"] > 0
+                  ? stats.akanSelesaiBelumDokumen > 0
+                    ? `${stats.akanSelesaiBelumDokumen} belum lengkap surat/sertifikat`
+                    : `Terdekat ${stats.akanSelesaiList[0]?.sisaHari === 0 ? "Hari Ini" : `H-${stats.akanSelesaiList[0]?.sisaHari}`} • Dokumen siap`
+                  : "Tidak ada yang selesai ≤ 10 hari"}
               </p>
             </div>
-            <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#0284c7] dark:text-sky-400 flex items-center justify-center shrink-0">
-              <UserCheck className="w-5 h-5" />
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                stats["Akan Selesai (H-10)"] > 0
+                  ? "bg-orange-50 dark:bg-orange-950/60 text-orange-600 dark:text-orange-400"
+                  : "bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400"
+              }`}
+            >
+              <CalendarClock className="w-5 h-5" />
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       {/* ================= FILTER TABS & SEARCH ================= */}
@@ -545,6 +673,7 @@ export default function ViewPesertaAdminPage() {
               [
                 "Semua",
                 "Sedang Magang",
+                "Akan Selesai (H-10)",
                 "Belum Waktu Magang",
                 "Selesai",
                 "Tanpa Mentor",
@@ -798,6 +927,7 @@ export default function ViewPesertaAdminPage() {
                 paginatedData.map((p, idx) => {
                   const rowNo = (safePage - 1) * ITEMS_PER_PAGE + idx + 1;
                   const effectiveStatus = getEffectiveStatusMagang(p);
+                  const sisaHariAkanSelesai = getSisaHariAkanSelesai(p);
                   const hasSuratSelesai = Boolean(
                     p.email && suratSelesaiMap[p.email.trim().toLowerCase()],
                   );
@@ -895,7 +1025,7 @@ export default function ViewPesertaAdminPage() {
                               {p.tanggalSelesaiMagang || "-"}
                             </span>
                           </p>
-                          <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
                             <span
                               className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${getStatusBadgeClass(
                                 effectiveStatus,
@@ -903,6 +1033,18 @@ export default function ViewPesertaAdminPage() {
                             >
                               {effectiveStatus}
                             </span>
+                            {sisaHariAkanSelesai !== null && (
+                              <span
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-bold ${getSisaHariBadgeClass(
+                                  sisaHariAkanSelesai,
+                                )}`}
+                              >
+                                <Clock className="w-3 h-3" />
+                                {sisaHariAkanSelesai === 0
+                                  ? "Selesai Hari Ini"
+                                  : `Akan Selesai (H-${sisaHariAkanSelesai})`}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

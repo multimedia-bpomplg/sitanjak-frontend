@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
-  BookOpenCheck,
   Building2,
   Calendar,
+  CalendarClock,
   ChevronRight,
   ClipboardList,
   GraduationCap,
@@ -73,6 +73,21 @@ type AdminDashboardSummary = {
   laporanAkhirMenunggu: number;
   totalFeedback: number;
   feedbackBelumDirespon: number;
+  pesertaAkanSelesaiH10?: number;
+};
+
+type PesertaAkanSelesaiItem = {
+  pendaftaranId: string;
+  nama: string;
+  email: string;
+  posisi: string;
+  asal?: { jenis?: string; nama?: string } | null;
+  tanggalMulaiMagang: string;
+  tanggalSelesaiMagang: string;
+  sisaHari: number;
+  hasSuratSelesai?: boolean;
+  hasSertifikat?: boolean;
+  mentor?: { name?: string; email?: string; posisiMentor?: string } | null;
 };
 
 type AdminDashboardResponse = {
@@ -81,6 +96,7 @@ type AdminDashboardResponse = {
     email: string;
   } | null;
   summary: AdminDashboardSummary;
+  pesertaAkanSelesai?: PesertaAkanSelesaiItem[];
   pendaftaranTerbaru: PendaftaranTerbaru[];
 };
 
@@ -163,6 +179,7 @@ const EMPTY_SUMMARY: AdminDashboardSummary = {
   laporanAkhirMenunggu: 0,
   totalFeedback: 0,
   feedbackBelumDirespon: 0,
+  pesertaAkanSelesaiH10: 0,
 };
 
 /* ================= PAGE ================= */
@@ -265,6 +282,12 @@ export default function AdminDashboard() {
   }
 
   const summary = dashboard?.summary || EMPTY_SUMMARY;
+  const pesertaAkanSelesai = dashboard?.pesertaAkanSelesai || [];
+  const akanSelesaiCount =
+    summary.pesertaAkanSelesaiH10 ?? pesertaAkanSelesai.length;
+  const belumAdaDokumenSelesaiCount = pesertaAkanSelesai.filter(
+    (p) => !p.hasSuratSelesai || !p.hasSertifikat,
+  ).length;
   const pendaftaranTerbaru = dashboard?.pendaftaranTerbaru || [];
   const totalPages = Math.max(
     1,
@@ -345,18 +368,24 @@ export default function AdminDashboard() {
         />
 
         <AdminStatCard
-          href="/dashboard/admin/ViewLogbook"
-          title="Logbook & Laporan Menunggu"
-          value={summary.logbookMenunggu + summary.laporanAkhirMenunggu}
-          unit="antrian"
-          subtitle={`${summary.logbookMenunggu} logbook • ${summary.laporanAkhirMenunggu} laporan akhir`}
-          icon={<BookOpenCheck className="w-5 h-5" />}
-          accent={
-            summary.logbookMenunggu + summary.laporanAkhirMenunggu > 0
-              ? "purple"
-              : "emerald"
+          href={
+            akanSelesaiCount > 0
+              ? "/dashboard/admin/ViewPeserta?filter=akan-selesai"
+              : "/dashboard/admin/ViewPeserta"
           }
-          highlight={summary.logbookMenunggu + summary.laporanAkhirMenunggu > 0}
+          title="Peserta Akan Selesai (H-10)"
+          value={akanSelesaiCount}
+          unit="peserta"
+          subtitle={
+            akanSelesaiCount > 0
+              ? belumAdaDokumenSelesaiCount > 0
+                ? `${belumAdaDokumenSelesaiCount} belum lengkap surat/sertifikat`
+                : `Terdekat ${pesertaAkanSelesai[0]?.sisaHari === 0 ? "Hari Ini" : `H-${pesertaAkanSelesai[0]?.sisaHari}`} • Dokumen siap`
+              : "Tidak ada yang selesai ≤ 10 hari"
+          }
+          icon={<CalendarClock className="w-5 h-5" />}
+          accent={akanSelesaiCount > 0 ? "orange" : "emerald"}
+          highlight={akanSelesaiCount > 0}
         />
       </div>
 
@@ -652,7 +681,7 @@ function AdminStatCard({
   unit: string;
   subtitle: string;
   icon: React.ReactNode;
-  accent: "blue" | "sky" | "amber" | "purple" | "emerald";
+  accent: "blue" | "sky" | "amber" | "orange" | "purple" | "emerald";
   highlight?: boolean;
 }) {
   const styles: Record<
@@ -701,6 +730,20 @@ function AdminStatCard({
         "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400",
       titleText: "text-slate-500 dark:text-slate-400",
       valueText: "text-amber-700 dark:text-amber-300",
+      unitText: "text-slate-500 dark:text-slate-400",
+      divider: "border-slate-100 dark:border-slate-800",
+      subtitleText: "text-slate-500 dark:text-slate-400",
+      chevron: "text-slate-400",
+    },
+    orange: {
+      cardBg: "bg-white dark:bg-slate-900/90",
+      border: highlight
+        ? "border-orange-300/80 dark:border-orange-700/70"
+        : "border-slate-200/80 dark:border-slate-800",
+      iconBg:
+        "bg-orange-50 text-orange-600 dark:bg-orange-950/60 dark:text-orange-400",
+      titleText: "text-slate-500 dark:text-slate-400",
+      valueText: "text-orange-700 dark:text-orange-300",
       unitText: "text-slate-500 dark:text-slate-400",
       divider: "border-slate-100 dark:border-slate-800",
       subtitleText: "text-slate-500 dark:text-slate-400",
