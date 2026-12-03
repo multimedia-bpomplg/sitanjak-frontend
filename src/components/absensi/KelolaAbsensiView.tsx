@@ -215,6 +215,7 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
         }
 
         const listParams = new URLSearchParams();
+        listParams.set("scope", role);
         if (dateFilter) listParams.set("date", dateFilter);
         else if (queryStartDate && queryEndDate) {
           listParams.set("startDate", queryStartDate);
@@ -224,6 +225,7 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
         if (debouncedSearch) listParams.set("search", debouncedSearch);
 
         const rekapParams = new URLSearchParams();
+        rekapParams.set("scope", role);
         if (dateFilter) rekapParams.set("date", dateFilter);
         else if (queryStartDate && queryEndDate) {
           rekapParams.set("startDate", queryStartDate);
@@ -316,6 +318,7 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
       }
     },
     [
+      role,
       yearFilter,
       monthFilter,
       dateFilter,

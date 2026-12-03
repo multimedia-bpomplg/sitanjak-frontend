@@ -130,7 +130,7 @@ export default function KelolaEvaluasiView({ role }: Props) {
     try {
       const token = localStorage.getItem("token") ?? "";
       const res = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/evaluasi/manage`,
+        `${process.env.NEXT_PUBLIC_API_URL}/evaluasi/manage?scope=${encodeURIComponent(role)}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },
@@ -153,7 +153,7 @@ export default function KelolaEvaluasiView({ role }: Props) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     fetchData();

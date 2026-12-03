@@ -165,7 +165,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
       const token = localStorage.getItem("token") ?? "";
       const [res, formasi] = await Promise.all([
         fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/penilaian-akhir/mentor/list`,
+          `${process.env.NEXT_PUBLIC_API_URL}/penilaian-akhir/mentor/list?scope=${encodeURIComponent(role)}`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -195,7 +195,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, []);
+  }, [role]);
 
   useEffect(() => {
     fetchData();
