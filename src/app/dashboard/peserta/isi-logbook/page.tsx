@@ -174,6 +174,7 @@ export default function IsiLogbookPage() {
   const [overrideWorkdayMap, setOverrideWorkdayMap] = useState<
     Record<string, { name: string }>
   >({});
+  const [wfhMap, setWfhMap] = useState<Record<string, { name: string }>>({});
 
   const todayWIB = useMemo(() => getNowWIB(), []);
   const todayIso = useMemo(() => toIsoDate(todayWIB), [todayWIB]);
@@ -242,13 +243,24 @@ export default function IsiLogbookPage() {
             : [];
         const map: Record<string, { name: string; type?: string }> = {};
         const overrides: Record<string, { name: string }> = {};
+        const wfhs: Record<string, { name: string }> = {};
         for (const item of list) {
           if (!item?.date) continue;
           const dateIso = String(item.date);
-          if (item.type === "hari_masuk") {
+          if (item.type === "hari_masuk" || item.type === "wfh") {
             overrides[dateIso] = {
-              name: String(item.name || "Hari Kerja Khusus (Tetap Masuk)"),
+              name: String(
+                item.name ||
+                  (item.type === "wfh"
+                    ? "Hari Kerja WFH"
+                    : "Hari Kerja Khusus (Tetap Masuk)"),
+              ),
             };
+            if (item.type === "wfh") {
+              wfhs[dateIso] = {
+                name: String(item.name || "Hari Kerja WFH"),
+              };
+            }
           } else {
             map[dateIso] = {
               name: String(item.name || "Hari Libur"),
@@ -258,6 +270,7 @@ export default function IsiLogbookPage() {
         }
         setHolidayMap(map);
         setOverrideWorkdayMap(overrides);
+        setWfhMap(wfhs);
       }
 
       if (datesRes.ok) {
@@ -616,6 +629,7 @@ export default function IsiLogbookPage() {
   const selectedOverrideWorkday = selectedDate
     ? overrideWorkdayMap[selectedDate]
     : undefined;
+  const selectedWfh = selectedDate ? wfhMap[selectedDate] : undefined;
   const isSelectedHoliday = selectedOverrideWorkday
     ? false
     : isSelectedWeekend || Boolean(selectedHoliday);
@@ -1060,6 +1074,11 @@ export default function IsiLogbookPage() {
           ) : isSelectedToday && isSelectedInPeriod && !isSelectedHoliday ? (
             Boolean(todayAbsensi?.checkIn) || todayAbsensi?.attendanceMode === "izin" ? (
               <div className="space-y-4">
+                {selectedWfh && (
+                  <div className="rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/70 p-3.5 text-sm text-indigo-900 dark:text-indigo-200">
+                    <b>Hari Kerja WFH ({selectedWfh.name}):</b> Laporan harian tetap wajib diisi hari ini.
+                  </div>
+                )}
                 {todayAbsensi?.attendanceMode === "izin" && !todayAbsensi?.checkIn && (
                   <div className="rounded-xl bg-violet-50/80 dark:bg-violet-950/40 border border-violet-200 dark:border-violet-800/70 p-3.5 text-sm text-violet-900 dark:text-violet-200">
                     <b>Status Absensi Hari Ini: Izin.</b> Silakan pilih kategori <b>Izin / Sakit (Dengan Keterangan)</b> jika ingin melengkapi catatan di riwayat logbook.

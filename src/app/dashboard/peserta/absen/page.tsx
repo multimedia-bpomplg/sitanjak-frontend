@@ -317,7 +317,9 @@ export default function AbsenPesertaPage() {
   const [holidayInfo, setHolidayInfo] = useState<{
     isHoliday: boolean;
     isWorkdayOverride?: boolean;
+    isWfhDay?: boolean;
     reason?: string;
+    wfhReason?: string;
   }>({ isHoliday: false });
   const [todayTolerance, setTodayTolerance] = useState<{
     date: string;
@@ -477,13 +479,19 @@ export default function AbsenPesertaPage() {
 
       let resolvedHoliday = false;
       let resolvedOverride = false;
+      let resolvedWfhDay = false;
       let resolvedHolidayReason: string | undefined;
+      let resolvedWfhReason: string | undefined;
       if (holidayRes && holidayRes.ok) {
         const holData = await holidayRes.json().catch(() => null);
         if (holData && typeof holData.isHoliday === "boolean") {
           resolvedHoliday = holData.isHoliday;
           resolvedOverride = Boolean(holData.isWorkdayOverride);
+          resolvedWfhDay = Boolean(holData.isWfhDay);
           resolvedHolidayReason = holData.reason || undefined;
+          if (resolvedWfhDay) {
+            resolvedWfhReason = holData.reason || undefined;
+          }
         }
       }
 
@@ -492,6 +500,7 @@ export default function AbsenPesertaPage() {
         isLogbookFilled = true;
       }
 
+      let hasExistingAttendanceMode = false;
       if (absenRes && absenRes.ok) {
         const absenJson = await absenRes.json();
         if (typeof absenJson?.isWorkdayOverride === "boolean" && absenJson.isWorkdayOverride) {
@@ -503,6 +512,14 @@ export default function AbsenPesertaPage() {
           resolvedHoliday = true;
           resolvedHolidayReason =
             absenJson.holidayReason || resolvedHolidayReason;
+        }
+        if (typeof absenJson?.isWfhDay === "boolean") {
+          resolvedWfhDay = absenJson.isWfhDay;
+          resolvedWfhReason =
+            absenJson.wfhReason ||
+            (absenJson.isWfhDay
+              ? resolvedWfhReason || absenJson.holidayReason
+              : undefined);
         }
         if (typeof absenJson?.hasLogbookToday === "boolean") {
           isLogbookFilled = isLogbookFilled || absenJson.hasLogbookToday;
@@ -520,16 +537,23 @@ export default function AbsenPesertaPage() {
             absenJson.absensi.attendanceMode === "izin"
           ) {
             setSelectedMode(absenJson.absensi.attendanceMode);
+            hasExistingAttendanceMode = true;
           }
         } else {
           setRecord({ date: absenJson?.date || todayIso });
         }
       }
 
+      if (!hasExistingAttendanceMode) {
+        setSelectedMode(resolvedWfhDay ? "wfh" : "masuk");
+      }
+
       setHolidayInfo({
         isHoliday: resolvedHoliday,
         isWorkdayOverride: resolvedOverride,
+        isWfhDay: resolvedWfhDay,
         reason: resolvedHolidayReason,
+        wfhReason: resolvedWfhReason,
       });
 
       setHasFilledLogbookToday(isLogbookFilled);
@@ -1415,6 +1439,18 @@ export default function AbsenPesertaPage() {
                   >
                     Pilih Jenis Kehadiran Hari Ini
                   </label>
+                  {holidayInfo.isWfhDay && (
+                    <div className="rounded-xl bg-indigo-50/90 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-800/80 px-3.5 py-2.5 flex items-start gap-2.5 text-xs sm:text-sm text-indigo-900 dark:text-indigo-200">
+                      <Home className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                      <p className="leading-relaxed">
+                        <b>Jadwal WFH Kantor:</b>{" "}
+                        {holidayInfo.wfhReason || "Hari Kerja WFH"}. Mode{" "}
+                        <b>WFH</b> otomatis dipilih. Jika Anda tetap hadir di
+                        kantor BBPOM, Anda masih dapat memilih{" "}
+                        <b>Masuk (Kantor)</b>.
+                      </p>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <button
                       type="button"

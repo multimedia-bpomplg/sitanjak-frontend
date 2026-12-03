@@ -329,7 +329,7 @@ export default function PesertaDashboard() {
         const activeOverrideDates: string[] = [];
         for (const h of list as Array<{ date?: string; type?: string }>) {
           if (typeof h?.date !== "string") continue;
-          if (h.type === "hari_masuk") {
+          if (h.type === "hari_masuk" || h.type === "wfh") {
             activeOverrideDates.push(h.date);
           } else {
             activeHolidayDates.push(h.date);

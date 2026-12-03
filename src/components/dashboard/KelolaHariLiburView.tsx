@@ -16,7 +16,12 @@ import {
 import { showToast } from "@/components/ui/toastDashboard";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 
-type HolidayType = "libur_nasional" | "cuti_bersama" | "khusus" | "hari_masuk";
+type HolidayType =
+  | "libur_nasional"
+  | "cuti_bersama"
+  | "khusus"
+  | "hari_masuk"
+  | "wfh";
 type HolidaySource = "auto" | "manual";
 
 interface HolidayItem {
@@ -53,6 +58,11 @@ const TYPE_META: Record<
     label: "Tetap Masuk (Hari Kerja)",
     badgeClass:
       "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800",
+  },
+  wfh: {
+    label: "Hari Kerja WFH",
+    badgeClass:
+      "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800",
   },
 };
 
@@ -94,10 +104,12 @@ export default function KelolaHariLiburView() {
   const [showAutoCalendar, setShowAutoCalendar] = useState(false);
 
   const [date, setDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [skipWeekendsAndHolidays, setSkipWeekendsAndHolidays] = useState(true);
   const [name, setName] = useState("");
-  const [type, setType] = useState<"khusus" | "cuti_bersama" | "hari_masuk">(
-    "khusus",
-  );
+  const [type, setType] = useState<
+    "khusus" | "cuti_bersama" | "hari_masuk" | "wfh"
+  >("khusus");
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const fetchHolidays = useCallback(async (year: number) => {
@@ -145,12 +157,17 @@ export default function KelolaHariLiburView() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!date || !name.trim()) {
-      showToast.error("Tanggal dan keterangan hari libur wajib diisi");
+      showToast.error("Tanggal dan keterangan wajib diisi");
+      return;
+    }
+
+    if (endDate && endDate < date) {
+      showToast.error("Tanggal selesai harus sama atau setelah tanggal mulai");
       return;
     }
 
     setSubmitting(true);
-    const toastId = showToast.loading("Menyimpan hari libur khusus...");
+    const toastId = showToast.loading("Menyimpan pengaturan tanggal...");
     try {
       const token = localStorage.getItem("token") || "";
       const res = await fetch(`${API_BASE}/holidays`, {
@@ -159,12 +176,17 @@ export default function KelolaHariLiburView() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ date, name: name.trim(), type }),
+        body: JSON.stringify({
+          date,
+          ...(endDate ? { endDate, skipWeekendsAndHolidays } : {}),
+          name: name.trim(),
+          type,
+        }),
       });
 
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(json?.message || "Gagal menyimpan hari libur");
+        throw new Error(json?.message || "Gagal menyimpan pengaturan tanggal");
       }
 
       const savedYear = Number(date.slice(0, 4));
@@ -173,6 +195,7 @@ export default function KelolaHariLiburView() {
         json?.message || "Pengaturan tanggal berhasil disimpan",
       );
       setDate("");
+      setEndDate("");
       setName("");
       setType("khusus");
 
@@ -184,7 +207,9 @@ export default function KelolaHariLiburView() {
     } catch (err: unknown) {
       showToast.updateError(
         toastId,
-        err instanceof Error ? err.message : "Gagal menyimpan hari libur",
+        err instanceof Error
+          ? err.message
+          : "Gagal menyimpan pengaturan tanggal",
       );
     } finally {
       setSubmitting(false);
@@ -311,12 +336,12 @@ export default function KelolaHariLiburView() {
         <div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white flex items-center gap-2.5">
             <CalendarDays className="w-6 h-6 text-[#1D64F2]" />
-            <span>Pengaturan Hari Libur Khusus</span>
+            <span>Pengaturan Hari Libur &amp; Jadwal WFH</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Atur libur untuk hari-hari tertentu saja (misal libur khusus kantor
-            atau cuti bersama tambahan). Akhir pekan (Sabtu–Minggu) dan libur
-            nasional sudah mengikuti kalender secara otomatis.
+            Atur libur khusus, cuti bersama, hari kerja khusus, atau jadwal{" "}
+            <strong>Hari Kerja WFH</strong> (1 tanggal maupun rentang tanggal).
+            Akhir pekan dan libur nasional mengikuti kalender otomatis.
           </p>
         </div>
 
@@ -360,39 +385,45 @@ export default function KelolaHariLiburView() {
         </div>
       </div>
 
-      {/* Form Tambah Libur Khusus */}
+      {/* Form Tambah Libur Khusus / Jadwal WFH */}
       <form
         onSubmit={handleSave}
         className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-xs space-y-4"
       >
         <div className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
           <CalendarPlus className="w-4 h-4 text-[#1D64F2]" />
-          <span>Tambah Libur Hari Tertentu</span>
+          <span>Tambah Pengaturan Tanggal / Jadwal WFH</span>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Tanggal
+              Tanggal Mulai
             </label>
             <input
               type="date"
               value={date}
-              onChange={(e) => setDate(e.target.value)}
-              className="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
+              onChange={(e) => {
+                const val = e.target.value;
+                setDate(val);
+                if (endDate && val && endDate < val) {
+                  setEndDate(val);
+                }
+              }}
+              className="native-date-picker w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
             />
           </div>
 
-          <div className="md:col-span-2">
+          <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
-              Keterangan Libur
+              Sampai Tanggal (Opsional)
             </label>
             <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Libur Khusus Kegiatan Kantor / Cuti Bersama Lokal"
-              className="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
+              type="date"
+              value={endDate}
+              min={date || undefined}
+              onChange={(e) => setEndDate(e.target.value)}
+              className="native-date-picker w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
             />
           </div>
 
@@ -404,7 +435,11 @@ export default function KelolaHariLiburView() {
               value={type}
               onChange={(e) =>
                 setType(
-                  e.target.value as "khusus" | "cuti_bersama" | "hari_masuk",
+                  e.target.value as
+                    | "khusus"
+                    | "cuti_bersama"
+                    | "hari_masuk"
+                    | "wfh",
                 )
               }
               className="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
@@ -412,9 +447,48 @@ export default function KelolaHariLiburView() {
               <option value="khusus">Libur Khusus</option>
               <option value="cuti_bersama">Cuti Bersama</option>
               <option value="hari_masuk">Tetap Masuk (Hari Kerja)</option>
+              <option value="wfh">Hari Kerja WFH</option>
             </select>
           </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              {type === "wfh"
+                ? "Keterangan Jadwal WFH"
+                : type === "hari_masuk"
+                  ? "Keterangan Hari Kerja"
+                  : "Keterangan Libur"}
+            </label>
+            <input
+              type="text"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={
+                type === "wfh"
+                  ? "Contoh: WFH Kebijakan Kantor"
+                  : type === "hari_masuk"
+                    ? "Contoh: Kantor Tetap Beroperasi"
+                    : "Contoh: Libur Khusus Kegiatan Kantor"
+              }
+              className="w-full rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 px-3 py-2.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#1D64F2]"
+            />
+          </div>
         </div>
+
+        {endDate && date && endDate > date && (
+          <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={skipWeekendsAndHolidays}
+              onChange={(e) => setSkipWeekendsAndHolidays(e.target.checked)}
+              className="rounded border-slate-300 text-[#1D64F2] focus:ring-[#1D64F2]"
+            />
+            <span>
+              Lewati akhir pekan (Sabtu–Minggu) dan libur nasional pada rentang
+              tanggal ini
+            </span>
+          </label>
+        )}
 
         <div className="flex justify-end">
           <button
@@ -423,21 +497,27 @@ export default function KelolaHariLiburView() {
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#1D64F2] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-xs transition disabled:opacity-60"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            <span>Simpan Libur Khusus</span>
+            <span>
+              {type === "wfh"
+                ? "Simpan Jadwal WFH"
+                : type === "hari_masuk"
+                  ? "Simpan Hari Kerja"
+                  : "Simpan Libur Khusus"}
+            </span>
           </button>
         </div>
       </form>
 
-      {/* Daftar Libur Khusus (Manual Admin/Superadmin) */}
+      {/* Daftar Libur Khusus & Jadwal WFH (Manual Admin/Superadmin) */}
       <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         <div className="p-4 sm:p-5 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-slate-900 dark:text-white">
-              Daftar Libur Hari Tertentu ({manualHolidays.length})
+              Daftar Pengaturan Tanggal &amp; Jadwal WFH ({manualHolidays.length})
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Libur khusus atau cuti bersama tambahan yang diatur untuk tahun{" "}
-              {selectedYear}.
+              Libur khusus, cuti bersama tambahan, dan jadwal Hari Kerja WFH
+              untuk tahun {selectedYear}.
             </p>
           </div>
 

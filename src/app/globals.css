@@ -317,6 +317,25 @@ body {
   }
 }
 
+/* Restore native picker indicator for inputs that do not render a custom icon button */
+input[type="date"].native-date-picker::-webkit-calendar-picker-indicator,
+input[type="time"].native-date-picker::-webkit-calendar-picker-indicator {
+  display: block;
+  -webkit-appearance: auto;
+  cursor: pointer;
+  opacity: 0.75;
+}
+
+input[type="date"].native-date-picker::-webkit-calendar-picker-indicator:hover,
+input[type="time"].native-date-picker::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+.dark input[type="date"].native-date-picker,
+.dark input[type="time"].native-date-picker {
+  color-scheme: dark;
+}
+
 /* third-party libraries CSS */
 .apexcharts-legend-text {
   @apply text-gray-700! dark:text-gray-400!;

@@ -883,7 +883,7 @@ export default function ViewLogbookSuperadminPage() {
                     type="date"
                     value={missedDate}
                     onChange={(e) => setMissedDate(e.target.value)}
-                    className="px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+                    className="native-date-picker px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
                   />
                   <button
                     type="button"

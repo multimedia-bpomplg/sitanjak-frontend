@@ -705,7 +705,7 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                 type="date"
                 value={tolDate}
                 onChange={(e) => setTolDate(e.target.value)}
-                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                className="native-date-picker w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
             </div>
 
@@ -720,7 +720,7 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                   max="22:59"
                   value={tolLimitTime}
                   onChange={(e) => setTolLimitTime(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+                  className="native-date-picker w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
                 {["08:30", "09:00", "09:30"].map((preset) => (
                   <button
