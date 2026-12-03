@@ -838,15 +838,15 @@ export default function PesertaDashboard() {
               </p>
             </div>
 
-            {/* Peringatan Penghapusan/Penonaktifan Akun Setelah 7 Hari */}
+            {/* Peringatan Penghapusan/Penonaktifan Akun Setelah 10 Hari */}
             <div className="max-w-lg mx-auto rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 p-3.5 sm:p-4 text-left flex items-start gap-2.5 sm:gap-3">
               <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-1 text-xs sm:text-sm">
                 <p className="font-bold text-amber-900 dark:text-amber-200">
-                  Perhatian: Akun Akan Dihapus Setelah 7 Hari
+                  Perhatian: Akun Akan Di Nonaktifkan Setelah 10 Hari
                 </p>
                 <p className="text-amber-800/95 dark:text-amber-300/90 leading-relaxed">
-                  Akun Anda akan otomatis dihapus/dinonaktifkan <b>7 hari</b>{" "}
+                  Akun Anda akan otomatis dinonaktifkan <b>10 hari</b>{" "}
                   setelah masa magang berakhir. Pastikan Anda segera mengunduh
                   dan menyimpan <b>Sertifikat Magang</b>,{" "}
                   <b>Surat Selesai Magang</b>, <b>Evaluasi &amp; Surat Pernyataan</b>,

@@ -6,7 +6,6 @@ import {
   BookOpen,
   Calendar,
   CheckCircle2,
-  Clock,
   ExternalLink,
   FileCheck2,
   FileText,
@@ -29,15 +28,7 @@ import { showToast } from "@/components/ui/toastDashboard";
 
 /* ================= TYPES ================= */
 
-export type PanduanTarget =
-  | "pendaftaran"
-  | "peserta"
-  | "mentor"
-  | "admin"
-  | "format-laporan-reguler"
-  | "format-laporan-pkpa";
-
-type CategoryFilter = "all" | "format" | "panduan";
+export type PanduanTarget = "pendaftaran" | "peserta" | "mentor" | "admin";
 
 export interface PanduanDoc {
   target: PanduanTarget;
@@ -80,7 +71,6 @@ interface TargetMetaItem {
   defaultTitle: string;
   badgeLabel: string;
   fallbackDesc: string;
-  category: "format" | "panduan";
   accentBar: string;
   iconBg: string;
   badgeClass: string;
@@ -91,41 +81,13 @@ interface TargetMetaItem {
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
 const TARGET_META: Record<PanduanTarget, TargetMetaItem> = {
-  "format-laporan-reguler": {
-    heading: "Format Laporan Akhir (Reguler)",
-    subtitle:
-      "Template PDF laporan akhir di halaman Perkembangan Magang peserta Reguler.",
-    defaultTitle: "Format Laporan Akhir Magang (Reguler)",
-    badgeLabel: "FORMAT REGULER",
-    fallbackDesc: "Belum ada file PDF Format Laporan Reguler yang diunggah.",
-    category: "format",
-    accentBar: "from-blue-500 to-cyan-500",
-    iconBg: "bg-blue-50 text-[#1D64F2] dark:bg-blue-950/60 dark:text-blue-400",
-    badgeClass:
-      "bg-blue-50 text-[#1D64F2] border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800",
-  },
-  "format-laporan-pkpa": {
-    heading: "Format Laporan Akhir (PKPA)",
-    subtitle:
-      "Template PDF laporan akhir di halaman Perkembangan Magang peserta PKPA.",
-    defaultTitle: "Format Laporan Akhir Magang (PKPA)",
-    badgeLabel: "FORMAT PKPA",
-    fallbackDesc: "Belum ada file PDF Format Laporan PKPA yang diunggah.",
-    category: "format",
-    accentBar: "from-violet-500 to-purple-600",
-    iconBg:
-      "bg-violet-50 text-violet-600 dark:bg-violet-950/60 dark:text-violet-400",
-    badgeClass:
-      "bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-950/50 dark:text-violet-300 dark:border-violet-800",
-  },
   pendaftaran: {
     heading: "Panduan Pendaftaran",
     subtitle:
-      "Tombol Panduan Pendaftaran di Navbar, Footer, dan halaman utama publik.",
+      "Halaman Panduan Pendaftaran publik (PDF & Video Tutorial).",
     defaultTitle: "Buku Panduan Pendaftaran Magang",
     badgeLabel: "PUBLIK",
     fallbackDesc: "Memakai tautan bawaan Google Docs sebelum PDF diunggah.",
-    category: "panduan",
     accentBar: "from-purple-500 to-fuchsia-500",
     iconBg:
       "bg-purple-50 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400",
@@ -138,7 +100,6 @@ const TARGET_META: Record<PanduanTarget, TargetMetaItem> = {
     defaultTitle: "Buku Panduan Peserta Magang",
     badgeLabel: "PESERTA",
     fallbackDesc: "Memakai tautan bawaan Google Docs sebelum PDF diunggah.",
-    category: "panduan",
     accentBar: "from-[#0284c7] to-blue-600",
     iconBg: "bg-sky-50 text-[#0284c7] dark:bg-sky-950/60 dark:text-sky-400",
     badgeClass:
@@ -150,7 +111,6 @@ const TARGET_META: Record<PanduanTarget, TargetMetaItem> = {
     defaultTitle: "Buku Panduan Mentor Pembimbing",
     badgeLabel: "MENTOR",
     fallbackDesc: "Memakai tautan bawaan Google Docs sebelum PDF diunggah.",
-    category: "panduan",
     accentBar: "from-emerald-500 to-teal-500",
     iconBg:
       "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400",
@@ -163,7 +123,6 @@ const TARGET_META: Record<PanduanTarget, TargetMetaItem> = {
     defaultTitle: "Buku Panduan Administrator",
     badgeLabel: "ADMIN",
     fallbackDesc: "Memakai tautan bawaan Google Docs sebelum PDF diunggah.",
-    category: "panduan",
     accentBar: "from-amber-500 to-orange-500",
     iconBg:
       "bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400",
@@ -209,21 +168,8 @@ export default function KelolaPanduanView({
   const allTargets = useMemo<PanduanTarget[]>(
     () =>
       isSuperadmin
-        ? [
-            "format-laporan-reguler",
-            "format-laporan-pkpa",
-            "pendaftaran",
-            "peserta",
-            "mentor",
-            "admin",
-          ]
-        : [
-            "format-laporan-reguler",
-            "format-laporan-pkpa",
-            "pendaftaran",
-            "peserta",
-            "mentor",
-          ],
+        ? ["pendaftaran", "peserta", "mentor", "admin"]
+        : ["pendaftaran", "peserta", "mentor"],
     [isSuperadmin],
   );
 
@@ -232,13 +178,10 @@ export default function KelolaPanduanView({
     peserta: null,
     mentor: null,
     admin: null,
-    "format-laporan-reguler": null,
-    "format-laporan-pkpa": null,
   });
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
-  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
   const [searchTerm, setSearchTerm] = useState("");
 
   // Modal Upload / Edit state
@@ -287,9 +230,6 @@ export default function KelolaPanduanView({
         peserta: json?.data?.peserta ?? null,
         mentor: json?.data?.mentor ?? null,
         admin: json?.data?.admin ?? null,
-        "format-laporan-reguler":
-          json?.data?.["format-laporan-reguler"] ?? null,
-        "format-laporan-pkpa": json?.data?.["format-laporan-pkpa"] ?? null,
       });
     } catch (err) {
       showToast.error(
@@ -363,28 +303,20 @@ export default function KelolaPanduanView({
   /* ================= STATS & FILTER ================= */
 
   const stats = useMemo(() => {
-    const guideTargets = allTargets.filter(
-      (t) => TARGET_META[t].category === "panduan",
-    );
-    const formatTargets = allTargets.filter(
-      (t) => TARGET_META[t].category === "format",
-    );
     const totalUploaded = allTargets.filter((t) => hasPdfDoc(panduan[t])).length;
-    const guideUploaded = guideTargets.filter((t) =>
-      hasPdfDoc(panduan[t]),
-    ).length;
-    const formatUploaded = formatTargets.filter((t) =>
-      hasPdfDoc(panduan[t]),
-    ).length;
+    const pendaftaranDoc = panduan.pendaftaran;
+    const hasVideo = hasVideoDoc(pendaftaranDoc);
 
     return {
       total: allTargets.length,
       totalUploaded,
-      guideTotal: guideTargets.length,
-      guideUploaded,
-      formatTotal: formatTargets.length,
-      formatUploaded,
-      pending: allTargets.length - totalUploaded,
+      hasVideo,
+      videoCount: hasVideo ? 1 : 0,
+      videoLabel: hasVideo
+        ? pendaftaranDoc?.videoType === "upload"
+          ? `File Video (${pendaftaranDoc.videoOriginalName || "MP4"})`
+          : "Link Video (YouTube / Google Drive)"
+        : "Belum ada video tutorial diunggah",
     };
   }, [allTargets, panduan]);
 
@@ -392,9 +324,6 @@ export default function KelolaPanduanView({
     const q = searchTerm.trim().toLowerCase();
     return allTargets.filter((target) => {
       const meta = TARGET_META[target];
-      if (categoryFilter !== "all" && meta.category !== categoryFilter) {
-        return false;
-      }
       if (!q) return true;
       const doc = panduan[target];
       return (
@@ -405,7 +334,7 @@ export default function KelolaPanduanView({
         (doc?.originalName || "").toLowerCase().includes(q)
       );
     });
-  }, [allTargets, categoryFilter, searchTerm, panduan]);
+  }, [allTargets, searchTerm, panduan]);
 
   /* ================= HANDLERS ================= */
 
@@ -672,9 +601,9 @@ export default function KelolaPanduanView({
   if (loading) {
     return (
       <FormPageSkeleton
-        title="Kelola File Panduan & Format Laporan"
-        subtitle="Memuat pengaturan dokumen sistem..."
-        fieldsCount={5}
+        title="Kelola File Panduan"
+        subtitle="Memuat pengaturan dokumen panduan..."
+        fieldsCount={4}
       />
     );
   }
@@ -689,12 +618,12 @@ export default function KelolaPanduanView({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Kelola File Panduan &amp; Format Laporan
+            Kelola File Panduan
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
             {isSuperadmin
-              ? "Kelola PDF buku panduan (Publik, Peserta, Mentor, Admin) serta Format Laporan Akhir Magang (Reguler & PKPA)."
-              : "Kelola PDF buku panduan (Publik, Peserta, Mentor) serta Format Laporan Akhir Magang (Reguler & PKPA)."}
+              ? "Kelola PDF buku panduan (Publik, Peserta, Mentor, Admin) serta video tutorial pendaftaran."
+              : "Kelola PDF buku panduan (Publik, Peserta, Mentor) serta video tutorial pendaftaran."}
           </p>
         </div>
 
@@ -712,21 +641,18 @@ export default function KelolaPanduanView({
       </div>
 
       {/* ================= KPI SUMMARY CARDS ================= */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl p-5 bg-linear-to-br from-[#0284c7] to-blue-700 text-white shadow-sm">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-sky-100">
-                Total Dokumen PDF Aktif
+                Total Panduan PDF
               </p>
               <p className="text-3xl font-extrabold tracking-tight mt-2">
-                {stats.totalUploaded}
-                <span className="text-lg font-semibold text-sky-200">
-                  /{stats.total}
-                </span>
+                {stats.total}
               </p>
               <p className="text-[11px] text-sky-100 mt-1.5">
-                Dokumen resmi tersimpan di server
+                Publik, Peserta, Mentor{isSuperadmin ? ", Admin" : ""}
               </p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
@@ -739,38 +665,16 @@ export default function KelolaPanduanView({
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Format Laporan Magang
-              </p>
-              <p className="text-3xl font-extrabold text-[#1D64F2] dark:text-blue-400 tracking-tight mt-2">
-                {stats.formatUploaded}
-                <span className="text-lg font-semibold text-slate-400">
-                  /{stats.formatTotal}
-                </span>
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                Kategori Reguler &amp; PKPA
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/60 text-[#1D64F2] dark:text-blue-400 flex items-center justify-center shrink-0">
-              <FileText className="w-5 h-5" />
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Buku Panduan PDF
+                Buku Panduan PDF Aktif
               </p>
               <p className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 tracking-tight mt-2">
-                {stats.guideUploaded}
+                {stats.totalUploaded}
                 <span className="text-lg font-semibold text-slate-400">
-                  /{stats.guideTotal}
+                  /{stats.total}
                 </span>
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                Publik, Peserta, Mentor{isSuperadmin ? ", Admin" : ""}
+                Dokumen resmi tersimpan di server
               </p>
             </div>
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -779,74 +683,59 @@ export default function KelolaPanduanView({
           </div>
         </div>
 
-        <div className="rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+        <button
+          type="button"
+          onClick={() => openVideoModal("pendaftaran")}
+          className="text-left rounded-2xl p-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 shadow-xs transition cursor-pointer"
+        >
           <div className="flex items-start justify-between gap-3">
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
-                Belum Diunggah / Default
+                Video Panduan Pendaftaran
               </p>
-              <p className="text-3xl font-extrabold text-amber-600 dark:text-amber-400 tracking-tight mt-2">
-                {stats.pending}
-              </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5">
-                Menunggu unggahan PDF khusus
-              </p>
-            </div>
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Clock className="w-5 h-5" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ================= FILTER & SEARCH BAR ================= */}
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(
-            [
-              { key: "all", label: "Semua Dokumen", count: stats.total },
-              {
-                key: "format",
-                label: "Format Laporan (PKPA & Reguler)",
-                count: stats.formatTotal,
-              },
-              { key: "panduan", label: "Buku Panduan", count: stats.guideTotal },
-            ] as Array<{ key: CategoryFilter; label: string; count: number }>
-          ).map((tab) => {
-            const active = categoryFilter === tab.key;
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => setCategoryFilter(tab.key)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer ${
-                  active
-                    ? "bg-[#0284c7] text-white shadow-xs"
-                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              <p
+                className={`text-2xl sm:text-3xl font-extrabold tracking-tight mt-2 ${
+                  stats.hasVideo
+                    ? "text-indigo-600 dark:text-indigo-400"
+                    : "text-amber-600 dark:text-amber-400"
                 }`}
               >
-                <span>{tab.label}</span>
-                <span
-                  className={`px-1.5 py-0.5 rounded-md text-[10px] font-bold ${
-                    active
-                      ? "bg-white/20 text-white"
-                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                  }`}
-                >
-                  {tab.count}
+                {stats.videoCount}
+                <span className="text-lg font-semibold text-slate-400">/1</span>
+                <span className="ml-2 text-xs font-bold align-middle">
+                  {stats.hasVideo ? "• Sudah Diunggah" : "• Belum Ada"}
                 </span>
-              </button>
-            );
-          })}
-        </div>
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1.5 truncate">
+                {stats.videoLabel}
+              </p>
+            </div>
+            <div
+              className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                stats.hasVideo
+                  ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400"
+                  : "bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400"
+              }`}
+            >
+              <Video className="w-5 h-5" />
+            </div>
+          </div>
+        </button>
+      </div>
 
-        <div className="relative w-full lg:w-72">
+      {/* ================= SEARCH BAR ================= */}
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/30 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+          Daftar Buku Panduan ({filteredTargets.length})
+        </p>
+
+        <div className="relative w-full sm:w-80">
           <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari nama dokumen atau file PDF..."
+            placeholder="Cari nama panduan atau file PDF..."
             className="w-full pl-9 pr-9 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
           />
           {searchTerm && (
@@ -867,10 +756,10 @@ export default function KelolaPanduanView({
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-14 px-4 text-center">
           <FileText className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
           <p className="font-semibold text-slate-700 dark:text-slate-200">
-            Dokumen tidak ditemukan
+            Dokumen panduan tidak ditemukan
           </p>
           <p className="text-xs text-slate-400 mt-1">
-            Coba ubah kata kunci pencarian atau pilih tab kategori lain.
+            Coba ubah kata kunci pencarian Anda.
           </p>
         </div>
       ) : (
@@ -924,9 +813,7 @@ export default function KelolaPanduanView({
                         ) : (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
                             <BookOpen className="w-3 h-3" />
-                            {meta.category === "format"
-                              ? "Belum Diunggah"
-                              : "Default"}
+                            Default
                           </span>
                         )}
                       </div>
@@ -1435,19 +1322,9 @@ export default function KelolaPanduanView({
                   Hapus {deleteMeta.heading}?
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
-                  {deleteMeta.category === "format" ? (
-                    <>
-                      File PDF <strong>{deleteMeta.heading}</strong> akan
-                      dihapus dari server dan peserta tidak dapat mengunduhnya
-                      hingga file baru diunggah.
-                    </>
-                  ) : (
-                    <>
-                      File PDF panduan akan dihapus dari server dan tautan{" "}
-                      <strong>{deleteMeta.heading}</strong> akan kembali
-                      menggunakan tautan default.
-                    </>
-                  )}
+                  File PDF panduan akan dihapus dari server dan tautan{" "}
+                  <strong>{deleteMeta.heading}</strong> akan kembali
+                  menggunakan tautan default.
                 </p>
               </div>
             </div>
