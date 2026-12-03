@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Globe,
   GraduationCap,
+  Link2,
   Loader2,
   RefreshCw,
   Search,
@@ -20,6 +21,7 @@ import {
   Trash2,
   Upload,
   UserCheck,
+  Video,
   X,
 } from "lucide-react";
 import { FormPageSkeleton } from "@/components/dashboard/skeletons";
@@ -44,12 +46,26 @@ export interface PanduanDoc {
   originalName: string;
   fileSize: number;
   fileUrl: string;
+  videoType?: "url" | "upload" | null;
+  videoUrl?: string;
+  videoTitle?: string;
+  videoFileName?: string;
+  videoOriginalName?: string;
+  videoFileSize?: number;
   uploadedBy?: {
     name?: string;
     email?: string;
   } | null;
   updatedAt?: string;
   createdAt?: string;
+}
+
+function hasPdfDoc(doc?: PanduanDoc | null): boolean {
+  return Boolean(doc?.fileUrl && doc?.fileName);
+}
+
+function hasVideoDoc(doc?: PanduanDoc | null): boolean {
+  return Boolean(doc?.videoUrl);
 }
 
 type PanduanMap = Record<PanduanTarget, PanduanDoc | null>;
@@ -237,6 +253,18 @@ export default function KelolaPanduanView({
   const [deleteTarget, setDeleteTarget] = useState<PanduanTarget | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Modal Video Panduan state (khusus target publik pendaftaran)
+  const [videoTarget, setVideoTarget] = useState<PanduanTarget | null>(null);
+  const [videoMode, setVideoMode] = useState<"url" | "upload">("url");
+  const [videoTitleInput, setVideoTitleInput] = useState("");
+  const [videoUrlInput, setVideoUrlInput] = useState("");
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [savingVideo, setSavingVideo] = useState(false);
+  const [deleteVideoTarget, setDeleteVideoTarget] =
+    useState<PanduanTarget | null>(null);
+  const [deletingVideo, setDeletingVideo] = useState(false);
+  const videoFileInputRef = useRef<HTMLInputElement>(null);
+
   /* ================= FETCH ================= */
 
   const fetchPanduan = useCallback(async (isManual = false) => {
@@ -295,10 +323,23 @@ export default function KelolaPanduanView({
     if (fileInputRef.current) fileInputRef.current.value = "";
   }, [uploading, editPreviewUrl]);
 
+  const closeVideoModal = useCallback(() => {
+    if (savingVideo) return;
+    setVideoTarget(null);
+    setVideoTitleInput("");
+    setVideoUrlInput("");
+    setVideoFile(null);
+    if (videoFileInputRef.current) videoFileInputRef.current.value = "";
+  }, [savingVideo]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (deleteTarget && !deleting) {
+      if (deleteVideoTarget && !deletingVideo) {
+        setDeleteVideoTarget(null);
+      } else if (videoTarget && !savingVideo) {
+        closeVideoModal();
+      } else if (deleteTarget && !deleting) {
         setDeleteTarget(null);
       } else if (editTarget && !uploading) {
         closeEditModal();
@@ -306,7 +347,18 @@ export default function KelolaPanduanView({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [deleteTarget, deleting, editTarget, uploading, closeEditModal]);
+  }, [
+    deleteVideoTarget,
+    deletingVideo,
+    videoTarget,
+    savingVideo,
+    closeVideoModal,
+    deleteTarget,
+    deleting,
+    editTarget,
+    uploading,
+    closeEditModal,
+  ]);
 
   /* ================= STATS & FILTER ================= */
 
@@ -317,12 +369,12 @@ export default function KelolaPanduanView({
     const formatTargets = allTargets.filter(
       (t) => TARGET_META[t].category === "format",
     );
-    const totalUploaded = allTargets.filter((t) => Boolean(panduan[t])).length;
+    const totalUploaded = allTargets.filter((t) => hasPdfDoc(panduan[t])).length;
     const guideUploaded = guideTargets.filter((t) =>
-      Boolean(panduan[t]),
+      hasPdfDoc(panduan[t]),
     ).length;
     const formatUploaded = formatTargets.filter((t) =>
-      Boolean(panduan[t]),
+      hasPdfDoc(panduan[t]),
     ).length;
 
     return {
@@ -475,6 +527,143 @@ export default function KelolaPanduanView({
       );
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const openVideoModal = (target: PanduanTarget) => {
+    const existing = panduan[target];
+    setVideoTarget(target);
+    setVideoMode(existing?.videoType === "upload" ? "upload" : "url");
+    setVideoTitleInput(
+      existing?.videoTitle || "Video Tutorial Pendaftaran Magang",
+    );
+    setVideoUrlInput(
+      existing?.videoType === "url" ? existing.videoUrl || "" : "",
+    );
+    setVideoFile(null);
+    if (videoFileInputRef.current) videoFileInputRef.current.value = "";
+  };
+
+  const handleVideoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const selected = e.target.files?.[0];
+    if (!selected) return;
+    const ext = selected.name.toLowerCase();
+    const validType =
+      ["video/mp4", "video/webm", "video/quicktime"].includes(selected.type) ||
+      ext.endsWith(".mp4") ||
+      ext.endsWith(".webm") ||
+      ext.endsWith(".mov");
+    if (!validType) {
+      showToast.error("Format video harus MP4, WebM, atau MOV");
+      e.target.value = "";
+      return;
+    }
+    if (selected.size > 100 * 1024 * 1024) {
+      showToast.error("Ukuran file video maksimal 100 MB");
+      e.target.value = "";
+      return;
+    }
+    setVideoFile(selected);
+  };
+
+  const handleVideoSubmit = async () => {
+    if (!videoTarget) return;
+    if (videoMode === "url") {
+      if (!videoUrlInput.trim() || !/^https?:\/\/.+/i.test(videoUrlInput.trim())) {
+        showToast.error("Masukkan URL video yang valid (http:// atau https://)");
+        return;
+      }
+    } else if (!videoFile) {
+      showToast.error("Pilih file video terlebih dahulu");
+      return;
+    }
+
+    const toastId = showToast.loading("Menyimpan video panduan...");
+    try {
+      setSavingVideo(true);
+      const token = localStorage.getItem("token") || "";
+      let res: Response;
+
+      if (videoMode === "upload" && videoFile) {
+        const formData = new FormData();
+        formData.append("video", videoFile);
+        formData.append(
+          "videoTitle",
+          videoTitleInput.trim() || "Video Tutorial Pendaftaran Magang",
+        );
+        res = await fetch(`${API_BASE}/panduan/${videoTarget}/video`, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}` },
+          body: formData,
+        });
+      } else {
+        res = await fetch(`${API_BASE}/panduan/${videoTarget}/video`, {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            videoUrl: videoUrlInput.trim(),
+            videoTitle:
+              videoTitleInput.trim() || "Video Tutorial Pendaftaran Magang",
+          }),
+        });
+      }
+
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Gagal menyimpan video panduan");
+      }
+
+      setVideoTarget(null);
+      setVideoTitleInput("");
+      setVideoUrlInput("");
+      setVideoFile(null);
+      await fetchPanduan(true);
+      window.dispatchEvent(new Event("panduan-updated"));
+      showToast.updateSuccess(
+        toastId,
+        json?.message || "Video panduan berhasil disimpan",
+      );
+    } catch (err) {
+      showToast.updateError(
+        toastId,
+        err instanceof Error ? err.message : "Gagal menyimpan video panduan",
+      );
+    } finally {
+      setSavingVideo(false);
+    }
+  };
+
+  const executeDeleteVideo = async () => {
+    if (!deleteVideoTarget) return;
+    const toastId = showToast.loading("Menghapus video panduan...");
+    try {
+      setDeletingVideo(true);
+      const token = localStorage.getItem("token") || "";
+      const res = await fetch(`${API_BASE}/panduan/${deleteVideoTarget}/video`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Gagal menghapus video panduan");
+      }
+      setDeleteVideoTarget(null);
+      await fetchPanduan(true);
+      window.dispatchEvent(new Event("panduan-updated"));
+      showToast.updateSuccess(
+        toastId,
+        json?.message || "Video panduan berhasil dihapus",
+      );
+    } catch (err) {
+      showToast.updateError(
+        toastId,
+        err instanceof Error ? err.message : "Gagal menghapus video panduan",
+      );
+    } finally {
+      setDeletingVideo(false);
     }
   };
 
@@ -689,7 +878,9 @@ export default function KelolaPanduanView({
           {filteredTargets.map((target) => {
             const meta = TARGET_META[target];
             const doc = panduan[target];
-            const activeFileUrl = doc ? `${API_BASE}${doc.fileUrl}` : null;
+            const pdfReady = hasPdfDoc(doc);
+            const videoReady = hasVideoDoc(doc);
+            const activeFileUrl = pdfReady && doc ? `${API_BASE}${doc.fileUrl}` : null;
 
             return (
               <div
@@ -718,19 +909,27 @@ export default function KelolaPanduanView({
                         </span>
                       </div>
 
-                      {doc ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 shrink-0">
-                          <CheckCircle2 className="w-3 h-3" />
-                          PDF Aktif
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800 shrink-0">
-                          <BookOpen className="w-3 h-3" />
-                          {meta.category === "format"
-                            ? "Belum Diunggah"
-                            : "Default"}
-                        </span>
-                      )}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {target === "pendaftaran" && videoReady && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800">
+                            <Video className="w-3 h-3" />
+                            Video
+                          </span>
+                        )}
+                        {pdfReady ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800">
+                            <CheckCircle2 className="w-3 h-3" />
+                            PDF Aktif
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
+                            <BookOpen className="w-3 h-3" />
+                            {meta.category === "format"
+                              ? "Belum Diunggah"
+                              : "Default"}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Title & Subtitle */}
@@ -744,7 +943,7 @@ export default function KelolaPanduanView({
                     </div>
 
                     {/* Active File Box (compact) */}
-                    {doc ? (
+                    {pdfReady && doc ? (
                       <div className="rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200/80 dark:border-slate-700/80 p-3 space-y-1.5">
                         <div className="flex items-center gap-2 min-w-0">
                           <FileText className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
@@ -772,6 +971,48 @@ export default function KelolaPanduanView({
                         {meta.fallbackDesc}
                       </div>
                     )}
+
+                    {/* Video Panduan Box (Khusus Panduan Pendaftaran Publik) */}
+                    {target === "pendaftaran" && (
+                      <div className="rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/60 p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <Video className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                            <p className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
+                              {videoReady && doc?.videoTitle
+                                ? doc.videoTitle
+                                : "Video Tutorial Pendaftaran"}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {videoReady && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteVideoTarget(target)}
+                                title="Hapus video panduan"
+                                className="p-1 rounded-lg text-rose-600 hover:bg-rose-100 dark:hover:bg-rose-950/60 transition cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openVideoModal(target)}
+                              className="px-2 py-1 rounded-lg text-[10.5px] font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition cursor-pointer"
+                            >
+                              {videoReady ? "Ganti Video" : "Atur Video"}
+                            </button>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          {videoReady && doc
+                            ? doc.videoType === "upload"
+                              ? `${doc.videoOriginalName || "Video MP4"} • ${formatFileSize(doc.videoFileSize)}`
+                              : doc.videoUrl
+                            : "Belum ada video tutorial (YouTube/Drive/MP4) untuk halaman /panduan-pendaftaran."}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -789,7 +1030,7 @@ export default function KelolaPanduanView({
                         <span>Lihat</span>
                       </a>
                     )}
-                    {doc && (
+                    {pdfReady && (
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(target)}
@@ -808,7 +1049,7 @@ export default function KelolaPanduanView({
                     className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-linear-to-r from-[#0284c7] to-blue-700 hover:from-[#0369a1] hover:to-blue-800 text-white shadow-2xs transition cursor-pointer"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    <span>{doc ? "Ganti PDF" : "Unggah PDF"}</span>
+                    <span>{pdfReady ? "Ganti PDF" : "Unggah PDF"}</span>
                   </button>
                 </div>
               </div>
@@ -958,6 +1199,217 @@ export default function KelolaPanduanView({
                       ? "Simpan Perubahan"
                       : "Unggah PDF"}
                 </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= VIDEO MODAL (LINK / UPLOAD MP4) ================= */}
+      {videoTarget && (
+        <div
+          className="fixed inset-0 z-60 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={closeVideoModal}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Video className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                  <span>Atur Video Panduan Pendaftaran</span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  Tautan YouTube/Google Drive atau unggah file video (MP4/WebM,
+                  maks 100 MB).
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={savingVideo}
+                onClick={closeVideoModal}
+                aria-label="Tutup modal video"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setVideoMode("url")}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                    videoMode === "url"
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  <Link2 className="w-3.5 h-3.5" />
+                  <span>Link YouTube / Drive</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVideoMode("upload")}
+                  className={`py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                    videoMode === "upload"
+                      ? "bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-2xs"
+                      : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>Unggah File Video</span>
+                </button>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                  Judul Video
+                </label>
+                <input
+                  type="text"
+                  value={videoTitleInput}
+                  onChange={(e) => setVideoTitleInput(e.target.value)}
+                  placeholder="Video Tutorial Pendaftaran Magang"
+                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+                />
+              </div>
+
+              {videoMode === "url" ? (
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
+                    URL Video (YouTube / Google Drive)
+                  </label>
+                  <input
+                    type="url"
+                    value={videoUrlInput}
+                    onChange={(e) => setVideoUrlInput(e.target.value)}
+                    placeholder="https://www.youtube.com/watch?v=... atau link Google Drive"
+                    className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/40 focus:border-indigo-500"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <input
+                    ref={videoFileInputRef}
+                    type="file"
+                    accept="video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov"
+                    onChange={handleVideoFileChange}
+                    className="hidden"
+                    id="kelola-panduan-video-file"
+                  />
+                  {!videoFile ? (
+                    <label
+                      htmlFor="kelola-panduan-video-file"
+                      className="block cursor-pointer rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/40 hover:border-indigo-500 p-5 text-center transition space-y-1.5"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center mx-auto">
+                        <Video className="w-5 h-5" />
+                      </div>
+                      <p className="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+                        Klik untuk memilih file video
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        MP4, WebM, atau MOV • Maksimal 100 MB
+                      </p>
+                    </label>
+                  ) : (
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50/60 dark:bg-indigo-950/30 p-3 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Video className="w-4 h-4 text-indigo-600 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                            {videoFile.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {formatFileSize(videoFile.size)} • Siap diunggah
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoFile(null);
+                          if (videoFileInputRef.current)
+                            videoFileInputRef.current.value = "";
+                        }}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 transition cursor-pointer shrink-0"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/60 dark:bg-slate-800/30">
+              <button
+                type="button"
+                disabled={savingVideo}
+                onClick={closeVideoModal}
+                className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={savingVideo}
+                onClick={handleVideoSubmit}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+              >
+                {savingVideo && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{savingVideo ? "Menyimpan..." : "Simpan Video"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= DELETE VIDEO CONFIRM MODAL ================= */}
+      {deleteVideoTarget && (
+        <div
+          className="fixed inset-0 z-60 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => !deletingVideo && setDeleteVideoTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  Hapus Video Panduan Pendaftaran?
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+                  Video tutorial akan dihapus dari halaman Panduan Pendaftaran
+                  (dokumen PDF tetap tersimpan).
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={deletingVideo}
+                onClick={() => setDeleteVideoTarget(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingVideo}
+                onClick={executeDeleteVideo}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white cursor-pointer disabled:opacity-60"
+              >
+                {deletingVideo ? "Menghapus..." : "Ya, Hapus Video"}
               </button>
             </div>
           </div>

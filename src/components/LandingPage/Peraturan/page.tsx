@@ -16,9 +16,6 @@ import { useEffect, useRef, useState } from "react";
 
 
 
-const DEFAULT_PANDUAN_PENDAFTARAN =
-  "https://docs.google.com/document/d/1d43jgfTZYD1oT6ePshn8NyMfkXxPQ7aGAePx3qDJ-9I/edit?usp=sharing";
-
 const peraturanList = [
   {
     step: "01",
@@ -66,34 +63,6 @@ export default function Peraturan() {
   const sectionRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
   const [hasAnimated, setHasAnimated] = useState(false);
-  const [panduanHref, setPanduanHref] = useState(DEFAULT_PANDUAN_PENDAFTARAN);
-
-  useEffect(() => {
-    let active = true;
-    const loadPublicPanduan = async () => {
-      try {
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
-        if (!apiUrl) return;
-        const res = await fetch(`${apiUrl}/panduan/public`);
-        if (!res.ok) return;
-        const json = await res.json().catch(() => null);
-        const doc = json?.data?.pendaftaran;
-        if (active) {
-          setPanduanHref(
-            doc?.fileUrl
-              ? `${apiUrl}${doc.fileUrl}`
-              : DEFAULT_PANDUAN_PENDAFTARAN,
-          );
-        }
-      } catch {
-        // Fallback ke URL default
-      }
-    };
-    void loadPublicPanduan();
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     const observer = new IntersectionObserver(
@@ -190,15 +159,13 @@ export default function Peraturan() {
                     <HiArrowRight className="text-sm" />
                   </Link>
 
-                  <a
-                    href={panduanHref}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <Link
+                    href="/panduan-pendaftaran"
                     className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs sm:text-sm font-bold transition-all"
                   >
                     <HiOutlineBookOpen className="text-base text-[#38BDF8]" />
                     <span>Panduan Lengkap</span>
-                  </a>
+                  </Link>
                 </div>
               </div>
             </div>

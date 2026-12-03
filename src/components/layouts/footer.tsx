@@ -31,8 +31,6 @@ import {
 } from "@/lib/footerLanding";
 
 const plusJakarta = { className: "font-sans" };
-const DEFAULT_PANDUAN_PENDAFTARAN =
-  "https://docs.google.com/document/d/1d43jgfTZYD1oT6ePshn8NyMfkXxPQ7aGAePx3qDJ-9I/edit?usp=sharing";
 
 function renderSocialIcon(platform?: string) {
   switch (platform) {
@@ -55,7 +53,6 @@ function renderSocialIcon(platform?: string) {
 
 export default function Footer() {
   const currentYear = new Date().getFullYear();
-  const [panduanHref, setPanduanHref] = useState(DEFAULT_PANDUAN_PENDAFTARAN);
   const [footerContent, setFooterContent] = useState<FooterLandingContent>(
     DEFAULT_FOOTER_LANDING,
   );
@@ -66,22 +63,9 @@ export default function Footer() {
       try {
         const apiUrl = process.env.NEXT_PUBLIC_API_URL || "";
         if (!apiUrl) return;
-        const [panduanRes, footerRes] = await Promise.all([
-          fetch(`${apiUrl}/panduan/public`).catch(() => null),
-          fetch(`${apiUrl}/footer-setting`).catch(() => null),
-        ]);
-
-        if (panduanRes && panduanRes.ok) {
-          const json = await panduanRes.json().catch(() => null);
-          const doc = json?.data?.pendaftaran;
-          if (active) {
-            setPanduanHref(
-              doc?.fileUrl
-                ? `${apiUrl}${doc.fileUrl}`
-                : DEFAULT_PANDUAN_PENDAFTARAN,
-            );
-          }
-        }
+        const footerRes = await fetch(`${apiUrl}/footer-setting`).catch(
+          () => null,
+        );
 
         if (footerRes && footerRes.ok) {
           const footerJson = await footerRes.json().catch(() => null);
@@ -100,11 +84,9 @@ export default function Footer() {
     const onUpdated = () => {
       void loadPublicData();
     };
-    window.addEventListener("panduan-updated", onUpdated);
     window.addEventListener("footer-updated", onUpdated);
     return () => {
       active = false;
-      window.removeEventListener("panduan-updated", onUpdated);
       window.removeEventListener("footer-updated", onUpdated);
     };
   }, []);
@@ -117,9 +99,9 @@ export default function Footer() {
     { label: "Peraturan", href: "/#peraturan", icon: HiDocumentText },
     {
       label: "Panduan",
-      href: panduanHref,
+      href: "/panduan-pendaftaran",
       icon: HiExternalLink,
-      external: true,
+      external: false,
     },
   ];
 
