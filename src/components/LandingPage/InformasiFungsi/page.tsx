@@ -63,7 +63,7 @@ function InformasiFungsiCard({
       initial={{ opacity: 0, y: 36 }}
       animate={inView ? { opacity: 1, y: 0 } : {}}
       transition={{ duration: 0.55, delay: index * 0.08, ease: "easeOut" }}
-      className="group h-full"
+      className="group w-full md:w-[calc(50%-0.875rem)] lg:w-[calc((100%-3.5rem)/3)]"
     >
       <div
         className="
@@ -241,11 +241,11 @@ export default function InformasiFungsi() {
 
         {/* ================= LOADING SKELETON ================= */}
         {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7">
+          <div className="flex flex-wrap justify-center gap-7 items-stretch">
             {[...Array(5)].map((_, i) => (
               <div
                 key={i}
-                className="bg-white border border-slate-200/80 rounded-3xl p-7 space-y-4 animate-pulse"
+                className="w-full md:w-[calc(50%-0.875rem)] lg:w-[calc((100%-3.5rem)/3)] bg-white border border-slate-200/80 rounded-3xl p-7 space-y-4 animate-pulse"
               >
                 <div className="flex items-center justify-between">
                   <div className="w-13 h-13 rounded-2xl bg-slate-200" />
@@ -265,7 +265,7 @@ export default function InformasiFungsi() {
 
         {/* ================= GRID CARDS ================= */}
         {!loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch">
+          <div className="flex flex-wrap justify-center gap-7 items-stretch">
             {data.map((item, index) => (
               <InformasiFungsiCard
                 key={item._id || index}

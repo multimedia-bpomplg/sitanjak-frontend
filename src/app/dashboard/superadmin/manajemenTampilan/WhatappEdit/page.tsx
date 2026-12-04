@@ -387,11 +387,11 @@ export default function ManajemenWhatsappSuperadminPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Manajemen WhatsApp
+            Gateway WhatsApp
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Kelola nomor WhatsApp bubble chat website, grup notifikasi, dan
-            koneksi gateway QR
+            Kelola koneksi gateway QR bot dan grup notifikasi pendaftaran
+            otomatis
           </p>
         </div>
 
@@ -447,7 +447,7 @@ export default function ManajemenWhatsappSuperadminPage() {
               {activeWhatsapp ? 1 : 0}
             </p>
             <p className="text-[11px] text-slate-400 mt-0.5">
-              Digunakan pada landing page
+              Nomor gateway bot aktif
             </p>
           </div>
           <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">

@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FaWhatsapp } from "react-icons/fa";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL;
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
+
+interface FloatingWhatsappConfig {
+  isEnabled: boolean;
+  phoneNumber: string | null;
+  displayName?: string;
+  defaultMessage?: string;
+}
 
 export default function WhatsAppBubble() {
-  const [phone, setPhone] = useState("6288274133623"); // default
+  const [phone, setPhone] = useState<string | null>(null);
+  const [isEnabled, setIsEnabled] = useState(false);
+  const [displayName, setDisplayName] = useState("Admin Magang");
   const [open, setOpen] = useState(false);
   const [message, setMessage] = useState(
     "Halo, saya ingin bertanya tentang pendaftaran magang.",
@@ -14,9 +23,49 @@ export default function WhatsAppBubble() {
   const [animate, setAnimate] = useState(true);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    fetchActiveWhatsapp();
+  const fetchFloatingWhatsapp = useCallback(async () => {
+    try {
+      if (!API_BASE) return;
+      const res = await fetch(`${API_BASE}/whatsapp/floating`);
+
+      if (!res.ok) throw new Error("Gagal fetch");
+
+      const result = await res.json();
+      const data: FloatingWhatsappConfig | undefined = result?.data;
+
+      if (result?.success && data && data.isEnabled && data.phoneNumber) {
+        setIsEnabled(true);
+        setPhone(data.phoneNumber);
+        setDisplayName(data.displayName?.trim() || "Admin Magang");
+        setMessage(
+          data.defaultMessage?.trim() ||
+            "Halo, saya ingin bertanya tentang pendaftaran magang.",
+        );
+      } else {
+        setIsEnabled(false);
+        setPhone(null);
+        setOpen(false);
+      }
+    } catch (error) {
+      console.error("Gagal mengambil pengaturan WhatsApp bantuan:", error);
+      setIsEnabled(false);
+      setPhone(null);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void fetchFloatingWhatsapp();
+
+    const onUpdated = () => {
+      void fetchFloatingWhatsapp();
+    };
+    window.addEventListener("whatsapp-float-updated", onUpdated);
+    return () => {
+      window.removeEventListener("whatsapp-float-updated", onUpdated);
+    };
+  }, [fetchFloatingWhatsapp]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -25,29 +74,11 @@ export default function WhatsAppBubble() {
     return () => clearTimeout(timer);
   }, []);
 
-  const fetchActiveWhatsapp = async () => {
-    try {
-      const res = await fetch(`${API_BASE}/whatsapp/active`);
-
-      if (!res.ok) throw new Error("Gagal fetch");
-
-      const result = await res.json();
-
-      if (result.success && result.data) {
-        setPhone(result.data.phoneNumber);
-      }
-    } catch (error) {
-      console.error("Gagal mengambil nomor WhatsApp:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const sendMessage = () => {
     if (!phone) return;
 
     const url = `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
     setOpen(false);
   };
 
@@ -55,25 +86,8 @@ export default function WhatsAppBubble() {
     return num.replace(/^62/, "0");
   };
 
-  if (loading) {
-    return (
-      <button
-        className="
-          fixed bottom-6 right-6 z-40
-          w-16 h-16  
-          flex items-center justify-center
-          bg-green-500/50
-          text-white
-          rounded-full
-          shadow-xl
-          cursor-wait
-        "
-        disabled
-        aria-label="Loading WhatsApp"
-      >
-        <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
-      </button>
-    );
+  if (loading || !isEnabled || !phone) {
+    return null;
   }
 
   return (
@@ -104,7 +118,7 @@ export default function WhatsAppBubble() {
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-800 dark:text-white">
-                  Admin Magang
+                  {displayName}
                 </p>
                 <p className="text-xs text-slate-500">
                   {formatPhoneDisplay(phone)}
@@ -113,7 +127,7 @@ export default function WhatsAppBubble() {
             </div>
             <button
               onClick={() => setOpen(false)}
-              className="text-slate-400 hover:text-red-500 transition"
+              className="text-slate-400 hover:text-red-500 transition cursor-pointer"
               aria-label="Tutup"
             >
               ✕
@@ -160,6 +174,7 @@ export default function WhatsAppBubble() {
               active:scale-95
               disabled:opacity-50
               disabled:cursor-not-allowed
+              cursor-pointer
             "
             disabled={!phone}
           >
@@ -184,6 +199,7 @@ export default function WhatsAppBubble() {
           hover:shadow-2xl
           hover:scale-110
           active:scale-95
+          cursor-pointer
           ${animate ? "animate-pulse" : ""}
         `}
         aria-label={open ? "Tutup chat" : "Buka chat WhatsApp"}

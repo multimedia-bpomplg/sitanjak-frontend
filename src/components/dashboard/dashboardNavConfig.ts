@@ -225,6 +225,11 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
                 icon: MessageCircle,
               },
               {
+                title: "WhatsApp Bantuan",
+                href: "/dashboard/superadmin/manajemenTampilan/WhatsappFloat",
+                icon: MessageCircle,
+              },
+              {
                 title: "Kelola File Panduan",
                 href: "/dashboard/superadmin/manajemenTampilan/PanduanEdit",
                 icon: BookOpen,
@@ -365,6 +370,11 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
             title: "Galeri Dokumentasi",
             href: "/dashboard/admin/manajemenTampilan/GaleriEdit",
             icon: ImageIcon,
+          },
+          {
+            title: "WhatsApp Bantuan",
+            href: "/dashboard/admin/manajemenTampilan/WhatsappFloat",
+            icon: MessageCircle,
           },
           {
             title: "Kelola File Panduan",
