@@ -44,7 +44,7 @@ const STATUS_ROWS: Array<{
   },
   {
     key: "menunggu",
-    label: "Menunggu",
+    label: "Belum Waktu Magang",
     color: "#8b5cf6",
     hoverColor: "#7c3aed",
     dotClass: "bg-[#8b5cf6]",
@@ -338,7 +338,7 @@ export default function SuperadminStatusDonutCard({
           {/* Subtle Inner White Disk + Total Above Number */}
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <div className="w-[104px] h-[104px] sm:w-[112px] sm:h-[112px] rounded-full bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-[0_2px_12px_rgba(15,23,42,0.06)] flex flex-col items-center justify-center px-3 text-center">
-              <span className="text-[11px] font-medium text-slate-400 dark:text-slate-400 truncate max-w-[84px]">
+              <span className="text-[10.5px] leading-tight font-medium text-slate-400 dark:text-slate-400 line-clamp-2 max-w-[88px]">
                 {activeSegment ? activeSegment.label : "Total Peserta"}
               </span>
               <span className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums leading-tight mt-0.5">

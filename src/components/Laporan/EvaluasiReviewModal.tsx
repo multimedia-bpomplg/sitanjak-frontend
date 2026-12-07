@@ -54,7 +54,7 @@ export interface ManageEvaluasiItem {
 
 type Props = {
   item: ManageEvaluasiItem;
-  role: "mentor" | "admin" | "superadmin";
+  role: "mentor" | "admin" | "admin_pengujian" | "superadmin";
   onClose: () => void;
   onUpdated: () => void;
 };
@@ -93,6 +93,7 @@ export default function EvaluasiReviewModal({
 }: Props) {
   const ev = item.evaluasi;
   const isAdminScope = role === "admin" || role === "superadmin";
+  const isMentorReviewer = role === "mentor";
   const isPkpa = isPkpaPeserta(item);
   const texts = getEvaluasiTexts(isPkpa);
 
@@ -939,8 +940,8 @@ export default function EvaluasiReviewModal({
             </div>
           )}
 
-          {/* CATATAN PENINDAKAN: Hanya Mentor yang bisa menindak; Admin melihat catatan jika ada */}
-          {!isAdminScope ? (
+          {/* CATATAN PENINDAKAN: Hanya Mentor yang bisa menindak; Admin & Admin Pengujian melihat catatan jika ada */}
+          {isMentorReviewer ? (
             <div className="rounded-xl border border-slate-200 dark:border-slate-800 p-4 space-y-2 bg-slate-50/50 dark:bg-slate-800/30">
               <label className="block text-xs font-bold text-slate-800 dark:text-slate-100">
                 Catatan Penindakan / Revisi{" "}
@@ -1015,32 +1016,7 @@ export default function EvaluasiReviewModal({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {isAdminScope ? (
-              isEditing ? (
-                <button
-                  type="button"
-                  disabled={savingEdit}
-                  onClick={handleAdminSaveEdit}
-                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#0284c7] hover:bg-sky-700 text-white shadow-2xs transition cursor-pointer disabled:opacity-60"
-                >
-                  <Save className="w-4 h-4" />
-                  <span>{savingEdit ? "Menyimpan..." : "Simpan Perubahan"}</span>
-                </button>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Persetujuan/revisi hanya dapat dilakukan oleh Mentor pembimbing.
-                  </span>
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
-                  >
-                    Tutup
-                  </button>
-                </div>
-              )
-            ) : (
+            {isMentorReviewer ? (
               <>
                 <button
                   type="button"
@@ -1066,6 +1042,29 @@ export default function EvaluasiReviewModal({
                   </span>
                 </button>
               </>
+            ) : isEditing && isAdminScope ? (
+              <button
+                type="button"
+                disabled={savingEdit}
+                onClick={handleAdminSaveEdit}
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold bg-[#0284c7] hover:bg-sky-700 text-white shadow-2xs transition cursor-pointer disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>{savingEdit ? "Menyimpan..." : "Simpan Perubahan"}</span>
+              </button>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Persetujuan/revisi hanya dapat dilakukan oleh Mentor pembimbing.
+                </span>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="px-4 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
             )}
           </div>
         </div>

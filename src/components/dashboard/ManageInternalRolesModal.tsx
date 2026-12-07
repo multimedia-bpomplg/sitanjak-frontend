@@ -13,7 +13,11 @@ import { showToast } from "@/components/ui/toastDashboard";
 import { persistAuthCookies } from "@/lib/authSession";
 import { fetchFormasi } from "@/services/formasiService";
 
-export type InternalRoleName = "superadmin" | "admin" | "mentor";
+export type InternalRoleName =
+  | "superadmin"
+  | "admin"
+  | "admin_pengujian"
+  | "mentor";
 
 export interface ManageRolesTarget {
   _id: string;
@@ -54,6 +58,13 @@ const INTERNAL_ROLE_OPTIONS: Array<{
     icon: ShieldCheck,
   },
   {
+    key: "admin_pengujian",
+    label: "Admin Pengujian",
+    description:
+      "Memantau data & progres peserta khusus formasi Fungsi Pengujian (5 sub-bagian) serta mengubah mentor peserta Pengujian.",
+    icon: ShieldCheck,
+  },
+  {
     key: "mentor",
     label: "Mentor Pembimbing",
     description:
@@ -83,7 +94,7 @@ export default function ManageInternalRolesModal({
 }: Props) {
   const [selectedRoles, setSelectedRoles] = useState<InternalRoleName[]>(() => {
     const valid = target.roles.filter((r): r is InternalRoleName =>
-      ["superadmin", "admin", "mentor"].includes(r),
+      ["superadmin", "admin", "admin_pengujian", "mentor"].includes(r),
     );
     return valid.length > 0 ? valid : ["mentor"];
   });

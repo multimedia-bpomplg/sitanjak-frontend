@@ -35,6 +35,7 @@ export type AdminLaporanAkhirItem = {
   } | null;
   mentorNote?: string;
   posisi?: string;
+  subPosisi?: string;
   jurusan?: string;
   asal?: {
     jenis?: string;
@@ -52,6 +53,7 @@ export type AdminLaporanAkhirItem = {
 type Props = {
   laporan: AdminLaporanAkhirItem;
   onClose: () => void;
+  roleScope?: "admin" | "admin_pengujian";
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
@@ -76,8 +78,16 @@ function formatFileSize(bytes?: number) {
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
-export default function AdminLaporanAkhirModal({ laporan, onClose }: Props) {
+export default function AdminLaporanAkhirModal({
+  laporan,
+  onClose,
+  roleScope = "admin",
+}: Props) {
   const [downloading, setDownloading] = useState(false);
+  const endpointPrefix =
+    roleScope === "admin_pengujian"
+      ? `${API_BASE}/admin-pengujian/laporan-akhir`
+      : `${API_BASE}/superadmin/laporan-akhir`;
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -92,7 +102,7 @@ export default function AdminLaporanAkhirModal({ laporan, onClose }: Props) {
       setDownloading(true);
       const token = localStorage.getItem("token");
       const res = await fetch(
-        `${API_BASE}/superadmin/laporan-akhir/download/${laporan._id}`,
+        `${endpointPrefix}/download/${laporan._id}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },
@@ -125,7 +135,7 @@ export default function AdminLaporanAkhirModal({ laporan, onClose }: Props) {
     try {
       const token = localStorage.getItem("token");
       const res = await fetch(
-        `${API_BASE}/superadmin/laporan-akhir/view/${laporan._id}`,
+        `${endpointPrefix}/view/${laporan._id}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },

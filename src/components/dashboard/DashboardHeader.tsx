@@ -269,7 +269,8 @@ export default function DashboardHeader({
 
   // Fetch panduan dinamis untuk peserta, mentor & admin
   const loadDynamicGuide = useCallback(async () => {
-    if (role !== "peserta" && role !== "mentor" && role !== "admin") {
+    const guideRole = role === "admin_pengujian" ? "admin" : role;
+    if (guideRole !== "peserta" && guideRole !== "mentor" && guideRole !== "admin") {
       setDynamicGuideUrl(null);
       return;
     }
@@ -282,7 +283,7 @@ export default function DashboardHeader({
       });
       if (!res.ok) return;
       const json = await res.json().catch(() => null);
-      const doc = json?.data?.[role];
+      const doc = json?.data?.[guideRole];
       setDynamicGuideUrl(doc?.fileUrl ? `${apiUrl}${doc.fileUrl}` : null);
     } catch {
       // Fallback ke guideUrl bawaan
@@ -368,6 +369,17 @@ export default function DashboardHeader({
             label: "Halaman Admin",
             description: "Kelola pendaftaran & peserta magang",
             href: "/dashboard/admin",
+            icon: ShieldCheck,
+          },
+        ]
+      : []),
+    ...(userRoles.includes("admin_pengujian")
+      ? [
+          {
+            role: "admin_pengujian" as RoleType,
+            label: "Halaman Admin Pengujian",
+            description: "Pantau peserta formasi Fungsi Pengujian",
+            href: "/dashboard/admin-pengujian",
             icon: ShieldCheck,
           },
         ]
@@ -776,7 +788,7 @@ export default function DashboardHeader({
                 {/* Actions */}
                 <div className="space-y-1">
                   <Link
-                    href={`/dashboard/${role}/ganti-password`}
+                    href={`/dashboard/${role === "admin_pengujian" ? "admin-pengujian" : role}/ganti-password`}
                     onClick={() => setProfileDropdownOpen(false)}
                     className="
                       flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium

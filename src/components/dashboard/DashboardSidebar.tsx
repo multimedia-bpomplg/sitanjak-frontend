@@ -40,7 +40,8 @@ export default function DashboardSidebar({
   const [dynamicGuideUrl, setDynamicGuideUrl] = useState<string | null>(null);
 
   const loadDynamicGuide = useCallback(async () => {
-    if (role !== "peserta" && role !== "mentor" && role !== "admin") {
+    const guideRole = role === "admin_pengujian" ? "admin" : role;
+    if (guideRole !== "peserta" && guideRole !== "mentor" && guideRole !== "admin") {
       setDynamicGuideUrl(null);
       return;
     }
@@ -53,7 +54,7 @@ export default function DashboardSidebar({
       });
       if (!res.ok) return;
       const json = await res.json().catch(() => null);
-      const doc = json?.data?.[role];
+      const doc = json?.data?.[guideRole];
       setDynamicGuideUrl(doc?.fileUrl ? `${apiUrl}${doc.fileUrl}` : null);
     } catch {
       // Fallback otomatis ke config static URL
@@ -278,7 +279,10 @@ export default function DashboardSidebar({
                 const isExternal = item.external;
                 const resolvedHref =
                   isExternal &&
-                  (role === "peserta" || role === "mentor" || role === "admin") &&
+                  (role === "peserta" ||
+                    role === "mentor" ||
+                    role === "admin" ||
+                    role === "admin_pengujian") &&
                   dynamicGuideUrl
                     ? dynamicGuideUrl
                     : item.href;

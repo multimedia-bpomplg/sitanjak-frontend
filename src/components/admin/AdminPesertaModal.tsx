@@ -73,6 +73,7 @@ type Props = {
   onViewLogbook: (email: string) => void;
   onViewLaporanAkhir: (email: string) => void;
   onSuratSelesaiSuccess?: () => void;
+  roleScope?: "admin" | "admin_pengujian";
 };
 
 type TabKey = "profil" | "logbook" | "laporan" | "suratSelesai" | "sertifikat";
@@ -83,7 +84,9 @@ export default function AdminPesertaModal({
   onViewLogbook,
   onViewLaporanAkhir,
   onSuratSelesaiSuccess,
+  roleScope = "admin",
 }: Props) {
+  const isPengujianScope = roleScope === "admin_pengujian";
   const [activeTab, setActiveTab] = useState<TabKey>("profil");
   const [mentors, setMentors] = useState<MentorOption[]>([]);
   const [currentMentor, setCurrentMentor] = useState(peserta.mentor || null);
@@ -103,7 +106,10 @@ export default function AdminPesertaModal({
   useEffect(() => {
     const token = localStorage.getItem("token");
     if (!token || !API_BASE) return;
-    fetch(`${API_BASE}/admin/mentor`, {
+    const mentorEndpoint = isPengujianScope
+      ? `${API_BASE}/admin-pengujian/mentor`
+      : `${API_BASE}/admin/mentor`;
+    fetch(mentorEndpoint, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then((res) => (res.ok ? res.json() : []))
@@ -111,7 +117,7 @@ export default function AdminPesertaModal({
         if (Array.isArray(list)) setMentors(list);
       })
       .catch(() => {});
-  }, [API_BASE]);
+  }, [API_BASE, isPengujianScope]);
 
   const matchingMentors = useMemo(
     () =>
@@ -131,9 +137,10 @@ export default function AdminPesertaModal({
     try {
       setSavingMentor(true);
       const token = localStorage.getItem("token");
-      const res = await fetch(
-        `${API_BASE}/admin/pendaftaran/${peserta.pendaftaranId}/mentor-peserta`,
-        {
+      const mentorUpdateEndpoint = isPengujianScope
+        ? `${API_BASE}/admin-pengujian/pendaftaran/${peserta.pendaftaranId}/mentor-peserta`
+        : `${API_BASE}/admin/pendaftaran/${peserta.pendaftaranId}/mentor-peserta`;
+      const res = await fetch(mentorUpdateEndpoint, {
           method: "PUT",
           headers: {
             "Content-Type": "application/json",
@@ -235,8 +242,12 @@ export default function AdminPesertaModal({
               { key: "profil", label: "Profil Peserta" },
               { key: "logbook", label: "Logbook" },
               { key: "laporan", label: "Laporan Akhir" },
-              { key: "suratSelesai", label: "Surat Selesai Magang" },
-              { key: "sertifikat", label: "Sertifikat Magang" },
+              ...(!isPengujianScope
+                ? [
+                    { key: "suratSelesai", label: "Surat Selesai Magang" },
+                    { key: "sertifikat", label: "Sertifikat Magang" },
+                  ]
+                : []),
             ] as { key: TabKey; label: string }[]
           ).map((tab) => {
             const active = activeTab === tab.key;

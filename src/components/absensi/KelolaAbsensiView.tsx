@@ -111,7 +111,8 @@ function resolvePhotoUrl(photoPath?: string): string {
 export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
   const confirm = useConfirm();
   const canManageTolerance = role === "admin" || role === "superadmin";
-  const showAdminFilters = role === "admin" || role === "superadmin";
+  const showAdminFilters =
+    role === "admin" || role === "admin_pengujian" || role === "superadmin";
   const [activeTab, setActiveTab] = useState<"harian" | "rekap">("harian");
 
   // Filters
@@ -162,11 +163,17 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
   const [savingTolerance, setSavingTolerance] = useState<boolean>(false);
 
   const pageTitle =
-    role === "mentor" ? "Absensi Peserta Bimbingan" : "Kelola Absensi Kehadiran";
+    role === "mentor"
+      ? "Absensi Peserta Bimbingan"
+      : role === "admin_pengujian"
+        ? "Absensi Peserta Pengujian"
+        : "Kelola Absensi Kehadiran";
   const pageSubtitle =
     role === "mentor"
       ? "Pantau kehadiran harian, foto wajah, lokasi GPS, skor ketepatan waktu, dan koreksi nilai peserta bimbingan Anda."
-      : "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, skor disiplin (%), serta ekspor rekap seluruh peserta magang.";
+      : role === "admin_pengujian"
+        ? "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, serta skor disiplin peserta formasi Fungsi Pengujian."
+        : "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, skor disiplin (%), serta ekspor rekap seluruh peserta magang.";
 
   useEffect(() => {
     const timer = setTimeout(() => {

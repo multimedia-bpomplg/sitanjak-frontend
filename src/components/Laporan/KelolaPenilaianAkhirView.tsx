@@ -55,7 +55,7 @@ import { fetchFormasi, type IFormasi } from "@/services/formasiService";
 
 const ITEMS_PER_PAGE = 10;
 
-type ManageRole = "mentor" | "admin" | "superadmin";
+type ManageRole = "mentor" | "admin" | "admin_pengujian" | "superadmin";
 type FilterTab = "semua" | "belum_dinilai" | "sudah_dinilai";
 type NilaiFilterMode = "all" | "perfect_100" | "sort_desc";
 
@@ -129,7 +129,8 @@ function getPredikatBadgeStyle(predikat?: string): string {
 }
 
 export default function KelolaPenilaianAkhirView({ role }: Props) {
-  const isAdminScope = role === "admin" || role === "superadmin";
+  const isAdminScope =
+    role === "admin" || role === "admin_pengujian" || role === "superadmin";
 
   const [items, setItems] = useState<PesertaPenilaianItem[]>([]);
   const [formasiTitles, setFormasiTitles] = useState<string[]>([]);

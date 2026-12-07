@@ -46,7 +46,12 @@ export type NavSection = {
   items: NavItem[];
 };
 
-export type RoleType = "admin" | "mentor" | "peserta" | "superadmin";
+export type RoleType =
+  | "admin"
+  | "admin_pengujian"
+  | "mentor"
+  | "peserta"
+  | "superadmin";
 
 export interface RoleConfig {
   roleName: string;
@@ -148,6 +153,11 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
               {
                 title: "Akun Admin",
                 href: "/dashboard/superadmin/ManajemenAkun/buatadmin",
+                icon: ShieldCheck,
+              },
+              {
+                title: "Akun Admin Pengujian",
+                href: "/dashboard/superadmin/ManajemenAkun/buatadminpengujian",
                 icon: ShieldCheck,
               },
               {
@@ -394,6 +404,94 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
           {
             title: "Ganti Password",
             href: "/dashboard/admin/ganti-password",
+            icon: KeyRound,
+          },
+          {
+            title: "Panduan Website",
+            href: "https://docs.google.com/document/d/1RpjFR-Z6PwJo5WClcVSiDCf37i4fD34LpnrlFZpmmwQ/edit?usp=sharing",
+            icon: FileText,
+            external: true,
+          },
+        ],
+      },
+    ],
+  },
+
+  admin_pengujian: {
+    roleName: "Admin Pengujian",
+    roleBadge: "ADMIN PENGUJIAN",
+    badgeClass:
+      "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/80",
+    homeUrl: "/dashboard/admin-pengujian",
+    guideUrl:
+      "https://docs.google.com/document/d/1RpjFR-Z6PwJo5WClcVSiDCf37i4fD34LpnrlFZpmmwQ/edit?usp=sharing",
+    sections: [
+      {
+        sectionTitle: "MENU UTAMA",
+        items: [
+          {
+            title: "Dashboard",
+            href: "/dashboard/admin-pengujian",
+            icon: LayoutDashboard,
+          },
+        ],
+      },
+      {
+        sectionTitle: "PEMANTAUAN PENGUJIAN",
+        items: [
+          {
+            title: "Data Peserta",
+            href: "/dashboard/admin-pengujian/ViewPeserta",
+            icon: Users,
+          },
+          {
+            title: "Logbook Harian",
+            href: "/dashboard/admin-pengujian/ViewLogbook",
+            icon: BookOpenCheck,
+          },
+          {
+            title: "Absensi Kehadiran",
+            href: "/dashboard/admin-pengujian/ViewAbsensi",
+            icon: ScanFace,
+          },
+          {
+            title: "Laporan Akhir",
+            href: "/dashboard/admin-pengujian/ViewLaporanAkhir",
+            icon: GraduationCap,
+          },
+          {
+            title: "Penilaian Akhir",
+            href: "/dashboard/admin-pengujian/ViewPenilaianAkhir",
+            icon: Award,
+          },
+          {
+            title: "Evaluasi & Pernyataan",
+            href: "/dashboard/admin-pengujian/ViewEvaluasi",
+            icon: FileSignature,
+          },
+          {
+            title: "Feedback & Ulasan",
+            href: "/dashboard/admin-pengujian/ViewFeedback",
+            icon: MessageSquareHeart,
+          },
+        ],
+      },
+      {
+        sectionTitle: "MENTOR PENGUJIAN",
+        items: [
+          {
+            title: "Akun Mentor Pengujian",
+            href: "/dashboard/admin-pengujian/ManajemenAkun/buatmentor",
+            icon: UserCheck,
+          },
+        ],
+      },
+      {
+        sectionTitle: "PENGATURAN",
+        items: [
+          {
+            title: "Ganti Password",
+            href: "/dashboard/admin-pengujian/ganti-password",
             icon: KeyRound,
           },
           {

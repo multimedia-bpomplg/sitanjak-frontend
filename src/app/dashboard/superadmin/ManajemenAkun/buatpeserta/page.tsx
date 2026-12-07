@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
+  Briefcase,
   Calendar,
   CheckCircle2,
   Eye,
@@ -22,6 +23,8 @@ import PaginationFooter from "@/components/dashboard/PaginationFooter";
 import { TablePageSkeleton } from "@/components/dashboard/skeletons";
 import { showToast } from "@/components/ui/toastDashboard";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { normalizeFormasiKey } from "@/lib/formasiMentor";
+import { fetchFormasi, formatPosisiLabel } from "@/services/formasiService";
 
 /* ================= TYPES ================= */
 
@@ -35,12 +38,22 @@ type PesertaAkun = {
   status: "Aktif" | "Nonaktif";
   periode: string;
   jurusan?: string;
+  posisi?: string;
+  subPosisi?: string;
   statusMagang?: string;
 };
 
 type FilterTab = "Semua" | "Aktif" | "Nonaktif";
 
 /* ================= CONSTANTS & HELPERS ================= */
+
+const DEFAULT_FORMASI_OPTIONS = [
+  "Fungsi Penindakan",
+  "Fungsi Pengujian",
+  "Fungsi Pemeriksaan (Inspeksi dan sertifikasi)",
+  "Fungsi Informasi dan Komunikasi",
+  "Bagian Tata Usaha",
+];
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 const ITEMS_PER_PAGE = 10;
@@ -85,6 +98,10 @@ export default function BuatAkunPesertaSuperadminPage() {
 
   const [search, setSearch] = useState("");
   const [filterTab, setFilterTab] = useState<FilterTab>("Semua");
+  const [filterFormasi, setFilterFormasi] = useState("semua");
+  const [formasiApiTitles, setFormasiApiTitles] = useState<string[]>(
+    DEFAULT_FORMASI_OPTIONS,
+  );
   const [currentPage, setCurrentPage] = useState(1);
 
   /* ---------- Create Modal State ---------- */
@@ -131,6 +148,8 @@ export default function BuatAkunPesertaSuperadminPage() {
           status?: "Aktif" | "Nonaktif";
           periode?: string;
           jurusan?: string;
+          posisi?: string;
+          subPosisi?: string;
           statusMagang?: string;
           createdAt?: string;
         }) => ({
@@ -144,6 +163,8 @@ export default function BuatAkunPesertaSuperadminPage() {
               ? new Date(item.createdAt).getFullYear().toString()
               : "-"),
           jurusan: item.jurusan || "-",
+          posisi: item.posisi || "",
+          subPosisi: item.subPosisi || "",
           statusMagang: item.statusMagang || "-",
         }),
       );
@@ -161,6 +182,16 @@ export default function BuatAkunPesertaSuperadminPage() {
 
   useEffect(() => {
     fetchPeserta();
+    fetchFormasi()
+      .then((list) => {
+        if (Array.isArray(list) && list.length > 0) {
+          const titles = list.map((f) => f.title).filter(Boolean);
+          setFormasiApiTitles(
+            Array.from(new Set([...DEFAULT_FORMASI_OPTIONS, ...titles])),
+          );
+        }
+      })
+      .catch(() => {});
   }, [fetchPeserta]);
 
   /* ================= QUERY PREFILL (SAFE) ================= */
@@ -209,21 +240,48 @@ export default function BuatAkunPesertaSuperadminPage() {
     };
   }, [data]);
 
+  const formasiOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const title of formasiApiTitles) {
+      const key = normalizeFormasiKey(title);
+      if (key && !map.has(key)) map.set(key, title.trim());
+    }
+    for (const item of data) {
+      const pos = item.posisi?.trim();
+      if (!pos) continue;
+      const key = normalizeFormasiKey(pos);
+      if (key && !map.has(key)) map.set(key, pos);
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({
+      value,
+      label,
+    }));
+  }, [formasiApiTitles, data]);
+
   const filteredData = useMemo(() => {
     const q = search.trim().toLowerCase();
 
     return data.filter((item) => {
       if (filterTab !== "Semua" && item.status !== filterTab) return false;
+      if (filterFormasi === "tanpa_formasi") {
+        if (item.posisi && item.posisi.trim() !== "") return false;
+      } else if (
+        filterFormasi !== "semua" &&
+        normalizeFormasiKey(item.posisi) !== filterFormasi
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         item.name.toLowerCase().includes(q) ||
         item.email.toLowerCase().includes(q) ||
         (item.nim && item.nim.toLowerCase().includes(q)) ||
         (item.nisn && item.nisn.toLowerCase().includes(q)) ||
-        (item.jurusan && item.jurusan.toLowerCase().includes(q))
+        (item.jurusan && item.jurusan.toLowerCase().includes(q)) ||
+        (item.posisi && item.posisi.toLowerCase().includes(q))
       );
     });
-  }, [data, search, filterTab]);
+  }, [data, search, filterTab, filterFormasi]);
 
   const totalPages = Math.max(
     1,
@@ -489,18 +547,41 @@ export default function BuatAkunPesertaSuperadminPage() {
             })}
           </div>
 
-          <div className="relative w-full lg:w-80">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                setCurrentPage(1);
-              }}
-              placeholder="Cari nama, email, atau jurusan..."
-              className="w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-            />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full lg:w-auto">
+            <div className="relative w-full sm:w-64">
+              <Briefcase className="w-4 h-4 text-[#0284c7] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <select
+                value={filterFormasi}
+                onChange={(e) => {
+                  setFilterFormasi(e.target.value);
+                  setCurrentPage(1);
+                }}
+                aria-label="Filter peserta berdasarkan formasi"
+                className="w-full pl-9 pr-3 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7] cursor-pointer"
+              >
+                <option value="semua">Semua Formasi</option>
+                {formasiOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+                <option value="tanpa_formasi">Belum Ada Formasi</option>
+              </select>
+            </div>
+
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setCurrentPage(1);
+                }}
+                placeholder="Cari nama, email, atau jurusan..."
+                className="w-full pl-10 pr-4 py-2 rounded-xl text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -573,16 +654,26 @@ export default function BuatAkunPesertaSuperadminPage() {
                               : {item.nim || item.nisn}
                             </p>
                           )}
-                          {item.jurusan && item.jurusan !== "-" ? (
-                            <p className="text-[11px] text-slate-400 inline-flex items-center gap-1 truncate max-w-52">
-                              <GraduationCap className="w-3 h-3 shrink-0" />
-                              {item.jurusan}
-                            </p>
-                          ) : (
-                            <p className="text-[11px] text-slate-400">
-                              Klik untuk detail
-                            </p>
-                          )}
+                          <div className="mt-0.5 space-y-0.5">
+                            {item.jurusan && item.jurusan !== "-" ? (
+                              <p className="text-[11px] text-slate-400 flex items-center gap-1.5 max-w-60">
+                                <GraduationCap className="w-3 h-3 shrink-0" />
+                                <span className="truncate">{item.jurusan}</span>
+                              </p>
+                            ) : (
+                              <p className="text-[11px] text-slate-400">
+                                Klik untuk detail
+                              </p>
+                            )}
+                            {item.posisi && (
+                              <p className="text-[11px] font-medium text-teal-600 dark:text-teal-400 flex items-center gap-1.5 max-w-64">
+                                <Briefcase className="w-3 h-3 shrink-0" />
+                                <span className="truncate">
+                                  {formatPosisiLabel(item.posisi, item.subPosisi)}
+                                </span>
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </button>
                     </td>
