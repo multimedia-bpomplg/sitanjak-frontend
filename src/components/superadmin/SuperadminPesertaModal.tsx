@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   Briefcase,
+  Building2,
   Calendar,
   FileText,
   GraduationCap,
@@ -62,6 +63,7 @@ export type SuperadminPesertaItem = {
   } | null;
   statusMagang?: string;
   isTerdaftar?: boolean;
+  statusAkun?: string;
   tanggalMulaiMagang: string;
   tanggalSelesaiMagang: string;
   createdAt?: string;
@@ -283,6 +285,17 @@ export default function SuperadminPesertaModal({
                 value={formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
               />
               <InfoCard
+                icon={<Building2 className="w-4 h-4" />}
+                label={
+                  peserta?.asal?.jenis === "SMK"
+                    ? "Asal Sekolah (SMK)"
+                    : peserta?.asal?.jenis === "Universitas"
+                      ? "Asal Universitas"
+                      : "Instansi / Asal Sekolah"
+                }
+                value={peserta?.asal?.nama || "-"}
+              />
+              <InfoCard
                 icon={<GraduationCap className="w-4 h-4" />}
                 label="Jurusan"
                 value={peserta?.jurusan || "-"}
@@ -302,7 +315,9 @@ export default function SuperadminPesertaModal({
                 label="Status Akun"
                 value={
                   peserta?.isTerdaftar
-                    ? "Sudah Memiliki Akun"
+                    ? peserta.statusAkun === "Nonaktif"
+                      ? "Sudah Memiliki Akun (Nonaktif)"
+                      : "Sudah Memiliki Akun (Aktif)"
                     : "Belum Ada Akun"
                 }
               />
