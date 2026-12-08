@@ -1,5 +1,12 @@
-import AdminGantiPasswordPage from "@/app/dashboard/admin/ganti-password/page";
+"use client";
 
-export default function AdminPengujianGantiPasswordPage() {
-  return <AdminGantiPasswordPage />;
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
+export default function LegacyRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/dashboard/admin-unit/ganti-password${window.location.search}`);
+  }, [router]);
+  return null;
 }

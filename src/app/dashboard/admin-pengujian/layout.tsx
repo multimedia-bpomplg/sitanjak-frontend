@@ -1,20 +1,24 @@
 "use client";
 
-import React from "react";
-import DashboardLayoutWrapper from "@/components/dashboard/DashboardLayoutWrapper";
-import AdminPengujianGuard from "@/components/guards/AdminPengujianGuard";
+import React, { useEffect } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
-export default function AdminPengujianLayout({
+export default function AdminPengujianLegacyLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <DashboardLayoutWrapper
-      role="admin_pengujian"
-      Guard={AdminPengujianGuard}
-    >
-      {children}
-    </DashboardLayoutWrapper>
-  );
+  const pathname = usePathname();
+  const router = useRouter();
+
+  useEffect(() => {
+    const query = typeof window !== "undefined" ? window.location.search : "";
+    const targetPath = (pathname || "/dashboard/admin-pengujian").replace(
+      /^\/dashboard\/admin-pengujian/,
+      "/dashboard/admin-unit",
+    );
+    router.replace(`${targetPath}${query}`);
+  }, [pathname, router]);
+
+  return <>{children}</>;
 }

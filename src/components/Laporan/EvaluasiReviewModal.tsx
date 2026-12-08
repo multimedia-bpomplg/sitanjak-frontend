@@ -54,7 +54,7 @@ export interface ManageEvaluasiItem {
 
 type Props = {
   item: ManageEvaluasiItem;
-  role: "mentor" | "admin" | "admin_pengujian" | "superadmin";
+  role: "mentor" | "admin" | "admin_unit" | "admin_pengujian" | "superadmin";
   onClose: () => void;
   onUpdated: () => void;
 };

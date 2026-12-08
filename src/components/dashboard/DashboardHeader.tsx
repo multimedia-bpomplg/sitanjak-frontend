@@ -27,11 +27,17 @@ import {
 } from "lucide-react";
 import { useConfirm } from "@/components/ui/ConfirmProvider";
 import { RoleType, ROLE_NAVIGATION_CONFIG } from "./dashboardNavConfig";
+import {
+  formatAdminUnitBadge,
+  formatAdminUnitRoleName,
+  formatAdminUnitShortName,
+} from "@/lib/adminUnitHelper";
 
 interface UserProfile {
   name: string;
   email: string;
   roles: string[];
+  unitFormasi?: string;
   avatar?: string;
 }
 
@@ -58,6 +64,7 @@ interface DashboardHeaderProps {
 const ROUTE_LABELS: Record<string, string> = {
   dashboard: "Dashboard",
   admin: "Admin",
+  "admin-unit": "Admin Unit",
   superadmin: "Super Admin",
   mentor: "Mentor",
   peserta: "Peserta",
@@ -69,6 +76,7 @@ const ROUTE_LABELS: Record<string, string> = {
   ManajemenAkun: "Manajemen Akun",
   buatsuperadmin: "Akun Superadmin",
   buatadmin: "Tambah Akun Admin",
+  buatadminunit: "Akun Admin Unit",
   buatmentor: "Tambah Akun Mentor",
   buatpeserta: "Tambah Akun Peserta",
   manajemenTampilan: "Tampilan & Sistem",
@@ -269,7 +277,7 @@ export default function DashboardHeader({
 
   // Fetch panduan dinamis untuk peserta, mentor & admin
   const loadDynamicGuide = useCallback(async () => {
-    const guideRole = role === "admin_pengujian" ? "admin" : role;
+    const guideRole = role === "admin_unit" ? "admin" : role;
     if (guideRole !== "peserta" && guideRole !== "mentor" && guideRole !== "admin") {
       setDynamicGuideUrl(null);
       return;
@@ -350,6 +358,17 @@ export default function DashboardHeader({
 
   const userRoles = Array.isArray(user?.roles) ? user.roles : [];
   const hasSuperadminRole = userRoles.includes("superadmin");
+  const displayRoleName =
+    role === "admin_unit"
+      ? formatAdminUnitRoleName(user?.unitFormasi)
+      : config.roleName;
+  const displayRoleBadge =
+    role === "admin_unit"
+      ? formatAdminUnitBadge(user?.unitFormasi)
+      : config.roleBadge;
+  const hasAdminUnitAccess =
+    userRoles.includes("admin_unit") || userRoles.includes("admin_pengujian");
+
   const switchableRoleTargets = [
     ...(hasSuperadminRole
       ? [
@@ -373,13 +392,13 @@ export default function DashboardHeader({
           },
         ]
       : []),
-    ...(userRoles.includes("admin_pengujian")
+    ...(hasAdminUnitAccess
       ? [
           {
-            role: "admin_pengujian" as RoleType,
-            label: "Halaman Admin Pengujian",
-            description: "Pantau peserta formasi Fungsi Pengujian",
-            href: "/dashboard/admin-pengujian",
+            role: "admin_unit" as RoleType,
+            label: `Halaman ${formatAdminUnitRoleName(user?.unitFormasi)}`,
+            description: `Pantau peserta formasi ${formatAdminUnitShortName(user?.unitFormasi)}`,
+            href: "/dashboard/admin-unit",
             icon: ShieldCheck,
           },
         ]
@@ -656,7 +675,7 @@ export default function DashboardHeader({
                   {user?.name || "Pengguna"}
                 </span>
                 <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
-                  {config.roleName}
+                  {displayRoleName}
                 </span>
               </div>
 
@@ -704,7 +723,7 @@ export default function DashboardHeader({
                           className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold border ${config.badgeClass}`}
                         >
                           <Shield size={10} />
-                          {config.roleBadge}
+                          {displayRoleBadge}
                         </span>
                         {switchableRoleTargets.length > 1 && (
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
@@ -788,7 +807,7 @@ export default function DashboardHeader({
                 {/* Actions */}
                 <div className="space-y-1">
                   <Link
-                    href={`/dashboard/${role === "admin_pengujian" ? "admin-pengujian" : role}/ganti-password`}
+                    href={`/dashboard/${role === "admin_unit" ? "admin-unit" : role}/ganti-password`}
                     onClick={() => setProfileDropdownOpen(false)}
                     className="
                       flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium

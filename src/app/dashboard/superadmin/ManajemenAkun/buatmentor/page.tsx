@@ -36,6 +36,7 @@ type MentorAkun = {
   nip: string;
   wa: string;
   status: "Aktif" | "Nonaktif";
+  unitFormasi?: string;
   posisiMentor: string;
   roles: string[];
 };
@@ -156,6 +157,7 @@ export default function BuatAkunMentorSuperadminPage() {
           nip?: string;
           wa?: string;
           status?: "Aktif" | "Nonaktif";
+          unitFormasi?: string;
           posisiMentor?: string;
           roles?: string[];
         }) => ({
@@ -165,6 +167,7 @@ export default function BuatAkunMentorSuperadminPage() {
           nip: item.nip || "-",
           wa: item.wa || "-",
           status: item.status === "Nonaktif" ? "Nonaktif" : "Aktif",
+          unitFormasi: item.unitFormasi || "",
           posisiMentor: item.posisiMentor || "-",
           roles:
             Array.isArray(item.roles) && item.roles.length > 0
@@ -1060,6 +1063,7 @@ export default function BuatAkunMentorSuperadminPage() {
                       name: selected.name,
                       email: selected.email,
                       roles: selected.roles,
+                      unitFormasi: selected.unitFormasi,
                       posisiMentor: selected.posisiMentor,
                       nip: selected.nip,
                       wa: selected.wa,
@@ -1408,6 +1412,7 @@ export default function BuatAkunMentorSuperadminPage() {
                 ? {
                     ...prev,
                     roles: updated.roles,
+                    unitFormasi: updated.unitFormasi ?? prev.unitFormasi,
                     posisiMentor: updated.posisiMentor || prev.posisiMentor,
                     nip: updated.nip || prev.nip,
                     wa: updated.wa || prev.wa,

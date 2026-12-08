@@ -36,6 +36,7 @@ type AdminAkun = {
   isSuperAccess: boolean;
   periode: string;
   roles: string[];
+  unitFormasi?: string;
   posisiMentor?: string;
   nip?: string;
   wa?: string;
@@ -136,6 +137,7 @@ export default function BuatAkunAdminSuperadminPage() {
           status?: "Aktif" | "Nonaktif";
           isSuperAccess?: boolean;
           roles?: string[];
+          unitFormasi?: string;
           posisiMentor?: string;
           nip?: string;
           wa?: string;
@@ -151,6 +153,7 @@ export default function BuatAkunAdminSuperadminPage() {
             Array.isArray(item.roles) && item.roles.length > 0
               ? item.roles
               : ["admin"],
+          unitFormasi: item.unitFormasi || "",
           posisiMentor: item.posisiMentor || "",
           nip: item.nip || "",
           wa: item.wa || "",
@@ -901,6 +904,7 @@ export default function BuatAkunAdminSuperadminPage() {
                       name: selected.name,
                       email: selected.email,
                       roles: selected.roles,
+                      unitFormasi: selected.unitFormasi,
                       posisiMentor: selected.posisiMentor,
                       nip: selected.nip,
                       wa: selected.wa,
@@ -1152,6 +1156,7 @@ export default function BuatAkunAdminSuperadminPage() {
                 ? {
                     ...prev,
                     roles: updated.roles,
+                    unitFormasi: updated.unitFormasi,
                     posisiMentor: updated.posisiMentor,
                     nip: updated.nip,
                     wa: updated.wa,

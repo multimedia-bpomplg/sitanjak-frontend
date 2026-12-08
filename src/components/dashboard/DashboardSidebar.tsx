@@ -16,9 +16,11 @@ import {
   RoleType,
   ROLE_NAVIGATION_CONFIG,
 } from "./dashboardNavConfig";
+import { formatAdminUnitBadge } from "@/lib/adminUnitHelper";
 
 interface DashboardSidebarProps {
   role: RoleType;
+  unitFormasi?: string;
   collapsed: boolean;
   onToggleCollapse: () => void;
   mobileOpen: boolean;
@@ -27,6 +29,7 @@ interface DashboardSidebarProps {
 
 export default function DashboardSidebar({
   role,
+  unitFormasi,
   collapsed,
   onToggleCollapse,
   mobileOpen,
@@ -34,13 +37,17 @@ export default function DashboardSidebar({
 }: DashboardSidebarProps) {
   const pathname = usePathname();
   const config: RoleConfig = ROLE_NAVIGATION_CONFIG[role];
+  const displayBadge =
+    role === "admin_unit"
+      ? formatAdminUnitBadge(unitFormasi)
+      : config.roleBadge;
 
   // State untuk menyimpan dropdown submenu yang terbuka
   const [openSubmenus, setOpenSubmenus] = useState<Record<string, boolean>>({});
   const [dynamicGuideUrl, setDynamicGuideUrl] = useState<string | null>(null);
 
   const loadDynamicGuide = useCallback(async () => {
-    const guideRole = role === "admin_pengujian" ? "admin" : role;
+    const guideRole = role === "admin_unit" ? "admin" : role;
     if (guideRole !== "peserta" && guideRole !== "mentor" && guideRole !== "admin") {
       setDynamicGuideUrl(null);
       return;
@@ -167,7 +174,7 @@ export default function DashboardSidebar({
           <div className="px-5 pt-3 pb-1">
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold bg-white/20 text-white border border-white/30 backdrop-blur-xs">
               <Shield size={12} className="text-white" />
-              <span>{config.roleBadge}</span>
+              <span>{displayBadge}</span>
             </div>
           </div>
         )}
@@ -282,7 +289,7 @@ export default function DashboardSidebar({
                   (role === "peserta" ||
                     role === "mentor" ||
                     role === "admin" ||
-                    role === "admin_pengujian") &&
+                    role === "admin_unit") &&
                   dynamicGuideUrl
                     ? dynamicGuideUrl
                     : item.href;

@@ -1,7 +1,12 @@
 "use client";
 
-import KelolaEvaluasiView from "@/components/Laporan/KelolaEvaluasiView";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function AdminPengujianViewEvaluasiPage() {
-  return <KelolaEvaluasiView role="admin_pengujian" />;
+export default function LegacyRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/dashboard/admin-unit/ViewEvaluasi${window.location.search}`);
+  }, [router]);
+  return null;
 }

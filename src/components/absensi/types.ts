@@ -1,4 +1,9 @@
-export type ManageRole = "mentor" | "admin" | "admin_pengujian" | "superadmin";
+export type ManageRole =
+  | "mentor"
+  | "admin"
+  | "admin_unit"
+  | "admin_pengujian"
+  | "superadmin";
 export type AttendanceMode = "masuk" | "wfh" | "izin" | "tidak_absen";
 
 export interface AbsensiLocation {

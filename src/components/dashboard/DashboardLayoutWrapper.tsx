@@ -19,6 +19,7 @@ interface LoggedUser {
   name: string;
   email: string;
   roles: string[];
+  unitFormasi?: string;
   avatar?: string;
 }
 
@@ -71,6 +72,7 @@ export default function DashboardLayoutWrapper({
         name: payload.name || payload.nama || "Pengguna",
         email: payload.email || "-",
         roles: userRoles,
+        unitFormasi: payload.unitFormasi || "",
         avatar: payload.avatar,
       });
 
@@ -98,6 +100,7 @@ export default function DashboardLayoutWrapper({
               name: json.user?.name || "Pengguna",
               email: json.user?.email || "-",
               roles: json.roles,
+              unitFormasi: json.user?.unitFormasi || "",
               avatar: undefined,
             });
           }
@@ -133,6 +136,7 @@ export default function DashboardLayoutWrapper({
         {/* ================= SIDEBAR ================= */}
         <DashboardSidebar
           role={role}
+          unitFormasi={user?.unitFormasi}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed(!collapsed)}
           mobileOpen={mobileOpen}

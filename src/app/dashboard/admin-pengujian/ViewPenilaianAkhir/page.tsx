@@ -1,7 +1,12 @@
 "use client";
 
-import KelolaPenilaianAkhirView from "@/components/Laporan/KelolaPenilaianAkhirView";
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
-export default function AdminPengujianViewPenilaianAkhirPage() {
-  return <KelolaPenilaianAkhirView role="admin_pengujian" />;
+export default function LegacyRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/dashboard/admin-unit/ViewPenilaianAkhir${window.location.search}`);
+  }, [router]);
+  return null;
 }

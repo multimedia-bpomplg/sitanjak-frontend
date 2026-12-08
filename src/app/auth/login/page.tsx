@@ -34,8 +34,8 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const redirectByRole = (roles: string[], router: any) => {
   if (roles.includes("superadmin")) return router.push("/dashboard/superadmin");
   if (roles.includes("admin")) return router.push("/dashboard/admin");
-  if (roles.includes("admin_pengujian"))
-    return router.push("/dashboard/admin-pengujian");
+  if (roles.includes("admin_unit") || roles.includes("admin_pengujian"))
+    return router.push("/dashboard/admin-unit");
   if (roles.includes("mentor")) return router.push("/dashboard/mentor");
   return router.push("/dashboard/peserta");
 };

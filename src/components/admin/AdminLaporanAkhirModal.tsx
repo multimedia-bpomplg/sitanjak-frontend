@@ -53,7 +53,7 @@ export type AdminLaporanAkhirItem = {
 type Props = {
   laporan: AdminLaporanAkhirItem;
   onClose: () => void;
-  roleScope?: "admin" | "admin_pengujian";
+  roleScope?: "admin" | "admin_unit" | "admin_pengujian";
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
@@ -85,8 +85,8 @@ export default function AdminLaporanAkhirModal({
 }: Props) {
   const [downloading, setDownloading] = useState(false);
   const endpointPrefix =
-    roleScope === "admin_pengujian"
-      ? `${API_BASE}/admin-pengujian/laporan-akhir`
+    roleScope === "admin_unit" || roleScope === "admin_pengujian"
+      ? `${API_BASE}/admin-unit/laporan-akhir`
       : `${API_BASE}/superadmin/laporan-akhir`;
 
   useEffect(() => {

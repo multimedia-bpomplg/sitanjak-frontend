@@ -12,11 +12,13 @@ import {
 import { showToast } from "@/components/ui/toastDashboard";
 import { persistAuthCookies } from "@/lib/authSession";
 import { fetchFormasi } from "@/services/formasiService";
+import { isExcludedAdminUnitFormasi } from "@/lib/adminUnitHelper";
+import { normalizeFormasiKey } from "@/lib/formasiMentor";
 
 export type InternalRoleName =
   | "superadmin"
   | "admin"
-  | "admin_pengujian"
+  | "admin_unit"
   | "mentor";
 
 export interface ManageRolesTarget {
@@ -24,6 +26,7 @@ export interface ManageRolesTarget {
   name: string;
   email: string;
   roles: string[];
+  unitFormasi?: string;
   posisiMentor?: string;
   nip?: string;
   wa?: string;
@@ -36,6 +39,30 @@ const DEFAULT_POSISI_MENTOR_OPTIONS = [
   "Fungsi Informasi dan Komunikasi",
   "Bagian Tata Usaha",
 ];
+
+function resolveMatchingOption(
+  value: string | undefined | null,
+  options: string[],
+  excludeTataUsaha = false,
+): string {
+  if (!value) return "";
+  const trimmed = value.trim();
+  if (!trimmed || trimmed === "-") return "";
+  if (excludeTataUsaha && isExcludedAdminUnitFormasi(trimmed)) return "";
+
+  const exact = options.find((opt) => opt === trimmed);
+  if (exact) return exact;
+
+  const targetKey = normalizeFormasiKey(trimmed);
+  if (targetKey) {
+    const byKey = options.find(
+      (opt) => normalizeFormasiKey(opt) === targetKey,
+    );
+    if (byKey) return byKey;
+  }
+
+  return excludeTataUsaha ? "" : trimmed;
+}
 
 const INTERNAL_ROLE_OPTIONS: Array<{
   key: InternalRoleName;
@@ -58,10 +85,10 @@ const INTERNAL_ROLE_OPTIONS: Array<{
     icon: ShieldCheck,
   },
   {
-    key: "admin_pengujian",
-    label: "Admin Pengujian",
+    key: "admin_unit",
+    label: "Admin Unit",
     description:
-      "Memantau data & progres peserta khusus formasi Fungsi Pengujian (5 sub-bagian) serta mengubah mentor peserta Pengujian.",
+      "Memantau data peserta & mengelola mentor khusus 1 unit/formasi (kecuali Bagian Tata Usaha).",
     icon: ShieldCheck,
   },
   {
@@ -79,6 +106,7 @@ type Props = {
   onSaved: (updated: {
     _id: string;
     roles: string[];
+    unitFormasi?: string;
     posisiMentor?: string;
     nip?: string;
     wa?: string;
@@ -93,25 +121,36 @@ export default function ManageInternalRolesModal({
   onSaved,
 }: Props) {
   const [selectedRoles, setSelectedRoles] = useState<InternalRoleName[]>(() => {
-    const valid = target.roles.filter((r): r is InternalRoleName =>
-      ["superadmin", "admin", "admin_pengujian", "mentor"].includes(r),
-    );
-    return valid.length > 0 ? valid : ["mentor"];
+    const mapped = target.roles
+      .map((r) => (r === "admin_pengujian" ? "admin_unit" : r))
+      .filter((r): r is InternalRoleName =>
+        ["superadmin", "admin", "admin_unit", "mentor"].includes(r),
+      );
+    const unique = Array.from(new Set(mapped));
+    return unique.length > 0 ? unique : ["mentor"];
   });
 
-  const [posisiMentor, setPosisiMentor] = useState(
-    target.posisiMentor && target.posisiMentor !== "-"
-      ? target.posisiMentor
-      : "",
+  const [posisiOptions, setPosisiOptions] = useState<string[]>(
+    DEFAULT_POSISI_MENTOR_OPTIONS,
+  );
+  const [unitFormasi, setUnitFormasi] = useState(() => {
+    const defaultAdminOptions = DEFAULT_POSISI_MENTOR_OPTIONS.filter(
+      (p) => !isExcludedAdminUnitFormasi(p),
+    );
+    return (
+      resolveMatchingOption(target.unitFormasi, defaultAdminOptions, true) ||
+      resolveMatchingOption(target.posisiMentor, defaultAdminOptions, true)
+    );
+  });
+
+  const [posisiMentor, setPosisiMentor] = useState(() =>
+    resolveMatchingOption(target.posisiMentor, DEFAULT_POSISI_MENTOR_OPTIONS),
   );
   const [nip, setNip] = useState(
     target.nip && target.nip !== "-" ? target.nip : "",
   );
   const [wa, setWa] = useState(
     target.wa && target.wa !== "-" ? target.wa : "",
-  );
-  const [posisiOptions, setPosisiOptions] = useState<string[]>(
-    DEFAULT_POSISI_MENTOR_OPTIONS,
   );
   const [saving, setSaving] = useState(false);
 
@@ -120,13 +159,25 @@ export default function ManageInternalRolesModal({
       .then((list) => {
         if (Array.isArray(list) && list.length > 0) {
           const titles = list.map((f) => f.title).filter(Boolean);
-          setPosisiOptions(
-            Array.from(new Set([...DEFAULT_POSISI_MENTOR_OPTIONS, ...titles])),
+          const mergedOptions = Array.from(
+            new Set([...DEFAULT_POSISI_MENTOR_OPTIONS, ...titles]),
           );
+          const validUnitOptions = mergedOptions.filter(
+            (p) => !isExcludedAdminUnitFormasi(p),
+          );
+          setPosisiOptions(mergedOptions);
+          setUnitFormasi((prev) => {
+            const candidate =
+              prev ||
+              (target.unitFormasi && target.unitFormasi !== "-"
+                ? target.unitFormasi
+                : target.posisiMentor);
+            return resolveMatchingOption(candidate, validUnitOptions, true);
+          });
         }
       })
       .catch(() => {});
-  }, []);
+  }, [target.posisiMentor, target.unitFormasi]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -136,7 +187,34 @@ export default function ManageInternalRolesModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onClose, saving]);
 
+  const adminUnitOptions = posisiOptions.filter(
+    (p) => !isExcludedAdminUnitFormasi(p),
+  );
+
   const toggleRole = (roleKey: InternalRoleName) => {
+    const isTurningOn = !selectedRoles.includes(roleKey);
+    if (isTurningOn && roleKey === "admin_unit") {
+      setUnitFormasi((prev) => {
+        if (prev.trim() && !isExcludedAdminUnitFormasi(prev)) {
+          return resolveMatchingOption(prev, adminUnitOptions, true);
+        }
+        return resolveMatchingOption(
+          posisiMentor || target.posisiMentor,
+          adminUnitOptions,
+          true,
+        );
+      });
+    }
+    if (isTurningOn && roleKey === "mentor") {
+      setPosisiMentor((prev) => {
+        if (prev.trim()) return prev;
+        return resolveMatchingOption(
+          unitFormasi || target.unitFormasi,
+          posisiOptions,
+        );
+      });
+    }
+
     setSelectedRoles((prev) =>
       prev.includes(roleKey)
         ? prev.filter((r) => r !== roleKey)
@@ -144,11 +222,19 @@ export default function ManageInternalRolesModal({
     );
   };
 
+  const hasAdminUnitRole = selectedRoles.includes("admin_unit");
   const hasMentorRole = selectedRoles.includes("mentor");
 
   const handleSave = async () => {
     if (selectedRoles.length === 0) {
       showToast.error("Minimal pilih satu peran internal");
+      return;
+    }
+
+    if (hasAdminUnitRole && (!unitFormasi.trim() || isExcludedAdminUnitFormasi(unitFormasi))) {
+      showToast.error(
+        "Pilih unit / formasi untuk peran Admin Unit (selain Bagian Tata Usaha)",
+      );
       return;
     }
 
@@ -170,6 +256,7 @@ export default function ManageInternalRolesModal({
         },
         body: JSON.stringify({
           roles: selectedRoles,
+          ...(hasAdminUnitRole ? { unitFormasi: unitFormasi.trim() } : {}),
           ...(hasMentorRole
             ? {
                 posisiMentor: posisiMentor.trim(),
@@ -202,6 +289,7 @@ export default function ManageInternalRolesModal({
         roles: Array.isArray(json?.user?.roles)
           ? json.user.roles
           : selectedRoles,
+        unitFormasi: json?.user?.unitFormasi ?? unitFormasi.trim(),
         posisiMentor: json?.user?.posisiMentor ?? posisiMentor.trim(),
         nip: json?.user?.nip ?? nip.trim(),
         wa: json?.user?.wa ?? wa.trim(),
@@ -298,6 +386,32 @@ export default function ManageInternalRolesModal({
             })}
           </div>
 
+          {hasAdminUnitRole && (
+            <div className="rounded-xl border border-teal-200 dark:border-teal-800/70 bg-teal-50/60 dark:bg-teal-950/30 p-4 space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-teal-800 dark:text-teal-300">
+                Unit / Formasi Admin Unit
+              </p>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Pilih Formasi Unit (Kecuali Bagian Tata Usaha){" "}
+                  <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={unitFormasi}
+                  onChange={(e) => setUnitFormasi(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                >
+                  <option value="">-- Pilih Unit / Formasi --</option>
+                  {adminUnitOptions.map((pos) => (
+                    <option key={pos} value={pos}>
+                      {pos}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          )}
+
           {hasMentorRole && (
             <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
@@ -311,7 +425,18 @@ export default function ManageInternalRolesModal({
                 </label>
                 <select
                   value={posisiMentor}
-                  onChange={(e) => setPosisiMentor(e.target.value)}
+                  onChange={(e) => {
+                    const nextPos = e.target.value;
+                    setPosisiMentor(nextPos);
+                    if (!unitFormasi.trim()) {
+                      const autoUnit = resolveMatchingOption(
+                        nextPos,
+                        adminUnitOptions,
+                        true,
+                      );
+                      if (autoUnit) setUnitFormasi(autoUnit);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded-xl text-xs sm:text-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
                 >
                   <option value="">-- Pilih Posisi Fungsi --</option>

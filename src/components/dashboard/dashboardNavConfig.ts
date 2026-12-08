@@ -48,7 +48,7 @@ export type NavSection = {
 
 export type RoleType =
   | "admin"
-  | "admin_pengujian"
+  | "admin_unit"
   | "mentor"
   | "peserta"
   | "superadmin";
@@ -156,8 +156,8 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
                 icon: ShieldCheck,
               },
               {
-                title: "Akun Admin Pengujian",
-                href: "/dashboard/superadmin/ManajemenAkun/buatadminpengujian",
+                title: "Akun Admin Unit",
+                href: "/dashboard/superadmin/ManajemenAkun/buatadminunit",
                 icon: ShieldCheck,
               },
               {
@@ -417,12 +417,12 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
     ],
   },
 
-  admin_pengujian: {
-    roleName: "Admin Pengujian",
-    roleBadge: "ADMIN PENGUJIAN",
+  admin_unit: {
+    roleName: "Admin Unit",
+    roleBadge: "ADMIN UNIT",
     badgeClass:
       "bg-teal-50 text-teal-700 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800/80",
-    homeUrl: "/dashboard/admin-pengujian",
+    homeUrl: "/dashboard/admin-unit",
     guideUrl:
       "https://docs.google.com/document/d/1RpjFR-Z6PwJo5WClcVSiDCf37i4fD34LpnrlFZpmmwQ/edit?usp=sharing",
     sections: [
@@ -431,57 +431,57 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
         items: [
           {
             title: "Dashboard",
-            href: "/dashboard/admin-pengujian",
+            href: "/dashboard/admin-unit",
             icon: LayoutDashboard,
           },
         ],
       },
       {
-        sectionTitle: "PEMANTAUAN PENGUJIAN",
+        sectionTitle: "PEMANTAUAN UNIT",
         items: [
           {
             title: "Data Peserta",
-            href: "/dashboard/admin-pengujian/ViewPeserta",
+            href: "/dashboard/admin-unit/ViewPeserta",
             icon: Users,
           },
           {
             title: "Logbook Harian",
-            href: "/dashboard/admin-pengujian/ViewLogbook",
+            href: "/dashboard/admin-unit/ViewLogbook",
             icon: BookOpenCheck,
           },
           {
             title: "Absensi Kehadiran",
-            href: "/dashboard/admin-pengujian/ViewAbsensi",
+            href: "/dashboard/admin-unit/ViewAbsensi",
             icon: ScanFace,
           },
           {
             title: "Laporan Akhir",
-            href: "/dashboard/admin-pengujian/ViewLaporanAkhir",
+            href: "/dashboard/admin-unit/ViewLaporanAkhir",
             icon: GraduationCap,
           },
           {
             title: "Penilaian Akhir",
-            href: "/dashboard/admin-pengujian/ViewPenilaianAkhir",
+            href: "/dashboard/admin-unit/ViewPenilaianAkhir",
             icon: Award,
           },
           {
             title: "Evaluasi & Pernyataan",
-            href: "/dashboard/admin-pengujian/ViewEvaluasi",
+            href: "/dashboard/admin-unit/ViewEvaluasi",
             icon: FileSignature,
           },
           {
             title: "Feedback & Ulasan",
-            href: "/dashboard/admin-pengujian/ViewFeedback",
+            href: "/dashboard/admin-unit/ViewFeedback",
             icon: MessageSquareHeart,
           },
         ],
       },
       {
-        sectionTitle: "MENTOR PENGUJIAN",
+        sectionTitle: "MENTOR UNIT",
         items: [
           {
-            title: "Akun Mentor Pengujian",
-            href: "/dashboard/admin-pengujian/ManajemenAkun/buatmentor",
+            title: "Akun Mentor Unit",
+            href: "/dashboard/admin-unit/ManajemenAkun/buatmentor",
             icon: UserCheck,
           },
         ],
@@ -491,7 +491,7 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
         items: [
           {
             title: "Ganti Password",
-            href: "/dashboard/admin-pengujian/ganti-password",
+            href: "/dashboard/admin-unit/ganti-password",
             icon: KeyRound,
           },
           {

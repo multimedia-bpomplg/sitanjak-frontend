@@ -58,7 +58,7 @@ function toWibYmdIso(dateStr?: string | null): string | null {
 
 const ITEMS_PER_PAGE = 10;
 
-type ManageRole = "mentor" | "admin" | "admin_pengujian" | "superadmin";
+type ManageRole = "mentor" | "admin" | "admin_unit" | "admin_pengujian" | "superadmin";
 type FilterTab = "semua" | "menunggu" | "revisi" | "disetujui" | "belum";
 
 type Props = {
@@ -103,8 +103,11 @@ function getStatusBadge(status?: EvaluasiStatus | null): string {
 
 export default function KelolaEvaluasiView({ role }: Props) {
   const isAdminScope =
-    role === "admin" || role === "admin_pengujian" || role === "superadmin";
-  const isPengujianScope = role === "admin_pengujian";
+    role === "admin" ||
+    role === "admin_unit" ||
+    role === "admin_pengujian" ||
+    role === "superadmin";
+  const isPengujianScope = role === "admin_unit" || role === "admin_pengujian";
 
   const [items, setItems] = useState<ManageEvaluasiItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -480,7 +483,7 @@ export default function KelolaEvaluasiView({ role }: Props) {
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 max-w-2xl">
             {isPengujianScope
-              ? "Pantau status dan unduh rekap PDF Evaluasi & Surat Pernyataan peserta formasi Fungsi Pengujian."
+              ? "Pantau status dan unduh rekap PDF Evaluasi & Surat Pernyataan peserta di unit Anda."
               : isAdminScope
                 ? "Pantau status, unduh rekap PDF, edit, atau reset data Evaluasi & Surat Pernyataan peserta magang (persetujuan/revisi dilakukan oleh Mentor)."
                 : "Tinjau Evaluasi & Surat Pernyataan peserta bimbingan Anda lalu berikan persetujuan atau catatan revisi."}

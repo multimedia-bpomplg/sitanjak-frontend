@@ -1,5 +1,12 @@
-import KelolaAbsensiView from "@/components/absensi/KelolaAbsensiView";
+"use client";
 
-export default function AdminPengujianViewAbsensiPage() {
-  return <KelolaAbsensiView role="admin_pengujian" />;
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
+export default function LegacyRedirect() {
+  const router = useRouter();
+  useEffect(() => {
+    router.replace(`/dashboard/admin-unit/ViewAbsensi${window.location.search}`);
+  }, [router]);
+  return null;
 }

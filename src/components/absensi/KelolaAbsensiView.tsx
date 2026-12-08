@@ -111,8 +111,12 @@ function resolvePhotoUrl(photoPath?: string): string {
 export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
   const confirm = useConfirm();
   const canManageTolerance = role === "admin" || role === "superadmin";
+  const showFormasiFilter = role === "admin" || role === "superadmin";
   const showAdminFilters =
-    role === "admin" || role === "admin_pengujian" || role === "superadmin";
+    role === "admin" ||
+    role === "admin_unit" ||
+    role === "admin_pengujian" ||
+    role === "superadmin";
   const [activeTab, setActiveTab] = useState<"harian" | "rekap">("harian");
 
   // Filters
@@ -165,14 +169,14 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
   const pageTitle =
     role === "mentor"
       ? "Absensi Peserta Bimbingan"
-      : role === "admin_pengujian"
-        ? "Absensi Peserta Pengujian"
+      : role === "admin_unit" || role === "admin_pengujian"
+        ? "Absensi Peserta Unit"
         : "Kelola Absensi Kehadiran";
   const pageSubtitle =
     role === "mentor"
       ? "Pantau kehadiran harian, foto wajah, lokasi GPS, skor ketepatan waktu, dan koreksi nilai peserta bimbingan Anda."
-      : role === "admin_pengujian"
-        ? "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, serta skor disiplin peserta formasi Fungsi Pengujian."
+      : role === "admin_unit" || role === "admin_pengujian"
+        ? "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, serta skor disiplin peserta di unit Anda."
         : "Monitoring kehadiran harian, verifikasi foto & lokasi GPS, skor disiplin (%), serta ekspor rekap seluruh peserta magang.";
 
   useEffect(() => {
@@ -990,28 +994,30 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                 </div>
 
                 {/* Filter Formasi */}
-                <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <Briefcase className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
-                  <select
-                    aria-label="Filter absensi per formasi"
-                    value={formasiFilter}
-                    onChange={(e) => setFormasiFilter(e.target.value)}
-                    className="bg-transparent pr-1 focus:outline-none cursor-pointer max-w-[190px]"
-                  >
-                    <option value="semua" className="dark:bg-slate-950">
-                      Semua Formasi
-                    </option>
-                    {formasiOptions.map((f) => (
-                      <option
-                        key={f.value}
-                        value={f.value}
-                        className="dark:bg-slate-950"
-                      >
-                        {f.label}
+                {showFormasiFilter && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    <Briefcase className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                    <select
+                      aria-label="Filter absensi per formasi"
+                      value={formasiFilter}
+                      onChange={(e) => setFormasiFilter(e.target.value)}
+                      className="bg-transparent pr-1 focus:outline-none cursor-pointer max-w-[190px]"
+                    >
+                      <option value="semua" className="dark:bg-slate-950">
+                        Semua Formasi
                       </option>
-                    ))}
-                  </select>
-                </div>
+                      {formasiOptions.map((f) => (
+                        <option
+                          key={f.value}
+                          value={f.value}
+                          className="dark:bg-slate-950"
+                        >
+                          {f.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </>
             )}
 

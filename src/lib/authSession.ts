@@ -4,6 +4,7 @@ export interface JwtTokenPayload {
   nama?: string;
   email?: string;
   roles?: string[];
+  unitFormasi?: string;
   avatar?: string;
   jurusan?: string;
   kategoriMagang?: string;

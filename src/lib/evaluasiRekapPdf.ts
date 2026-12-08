@@ -2,7 +2,7 @@ import type { ManageEvaluasiItem } from "@/components/Laporan/EvaluasiReviewModa
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 
 export type ExportEvaluasiRekapPdfOptions = {
-  role: "mentor" | "admin" | "admin_pengujian" | "superadmin";
+  role: "mentor" | "admin" | "admin_unit" | "admin_pengujian" | "superadmin";
   printedByName?: string;
   printedByDetail?: string;
   filterSummary?: string;
@@ -353,8 +353,8 @@ export async function downloadRekapEvaluasiPdf(
       ? "Superadmin"
       : options.role === "mentor"
         ? "Mentor Pembimbing"
-        : options.role === "admin_pengujian"
-          ? "Admin Pengujian"
+        : options.role === "admin_unit" || options.role === "admin_pengujian"
+          ? "Admin Unit"
           : "Admin";
 
   const printedByText = options.printedByName

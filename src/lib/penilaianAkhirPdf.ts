@@ -2,7 +2,7 @@ import type { PesertaPenilaianItem } from "@/components/Laporan/MentorPenilaianA
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 
 export type ExportPenilaianPdfOptions = {
-  role: "mentor" | "admin" | "admin_pengujian" | "superadmin";
+  role: "mentor" | "admin" | "admin_unit" | "admin_pengujian" | "superadmin";
   printedByName?: string;
   printedByDetail?: string;
   filterSummary?: string;
@@ -356,8 +356,8 @@ export async function downloadPenilaianAkhirPdf(
       ? "Superadmin"
       : options.role === "mentor"
         ? "Mentor Pembimbing"
-        : options.role === "admin_pengujian"
-          ? "Admin Pengujian"
+        : options.role === "admin_unit" || options.role === "admin_pengujian"
+          ? "Admin Unit"
           : "Admin";
 
   const printedByText = options.printedByName

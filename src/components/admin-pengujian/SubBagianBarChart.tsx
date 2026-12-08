@@ -68,6 +68,8 @@ interface SubBagianBarChartProps {
   scopeLabel?: string;
   summaryTotal?: number;
   summaryAktif?: number;
+  className?: string;
+  chartHeightClassName?: string;
 }
 
 function formatAxisLabel(title: string): string | string[] {
@@ -86,6 +88,8 @@ export default function SubBagianBarChart({
   scopeLabel,
   summaryTotal,
   summaryAktif,
+  className,
+  chartHeightClassName,
 }: SubBagianBarChartProps) {
   const router = useRouter();
 
@@ -206,8 +210,12 @@ export default function SubBagianBarChart({
         const picked = items[idx];
         if (!picked) return;
         const subTarget = picked.targetSubPosisi ?? picked.title;
+        if (subTarget === "__none__") {
+          router.push("/dashboard/admin-unit/ViewPeserta");
+          return;
+        }
         router.push(
-          `/dashboard/admin-pengujian/ViewPeserta?subPosisi=${encodeURIComponent(subTarget)}`,
+          `/dashboard/admin-unit/ViewPeserta?subPosisi=${encodeURIComponent(subTarget)}`,
         );
       },
       plugins: {
@@ -302,7 +310,12 @@ export default function SubBagianBarChart({
   }, [items, maxTotal, router]);
 
   return (
-    <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xs space-y-4">
+    <div
+      className={
+        className ||
+        "rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xs space-y-4"
+      }
+    >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
@@ -322,7 +335,7 @@ export default function SubBagianBarChart({
         </div>
       </div>
 
-      <div className="h-64 sm:h-72 w-full">
+      <div className={chartHeightClassName || "h-64 sm:h-72 w-full"}>
         <Bar
           data={chartData}
           options={chartOptions}
