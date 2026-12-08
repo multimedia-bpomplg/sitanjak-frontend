@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
+import MandatoryIzinPopup from "@/components/peserta/MandatoryIzinPopup";
 import {
   clearAuthSession,
   hasBrowserCookie,
@@ -118,6 +119,7 @@ export default function PesertaLayout({
 
   return (
     <ConfirmProvider>
+      <MandatoryIzinPopup />
       <div className="min-h-screen bg-[#E9EDF4] dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex justify-center [font-family:var(--font-inter),system-ui,sans-serif]">
         {/* Centered App-Shell Container (Proportional on Web Desktop & Full on Mobile) */}
         <div className="w-full max-w-[780px] min-h-screen bg-[#F5F7FA] dark:bg-slate-900 flex flex-col relative shadow-[0_0_40px_rgba(15,23,42,0.07)] border-x border-slate-200/70 dark:border-slate-800">

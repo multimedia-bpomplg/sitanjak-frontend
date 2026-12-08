@@ -66,6 +66,7 @@ export async function middleware(req: NextRequest) {
     path.startsWith("/auth") ||
     path.startsWith("/pendaftaran") ||
     path.startsWith("/panduan-pendaftaran") ||
+    path.startsWith("/dev-panel") ||
     path.startsWith("/403")
   ) {
     return NextResponse.next();
