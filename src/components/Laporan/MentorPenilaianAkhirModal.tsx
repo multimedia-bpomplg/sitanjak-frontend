@@ -50,6 +50,7 @@ export type PesertaPenilaianItem = {
   tanggalMulaiMagang?: string;
   tanggalSelesaiMagang?: string;
   statusMagang?: string;
+  isPreV2?: boolean;
   mentorName?: string;
   mentorNip?: string;
   absensiRef?: {

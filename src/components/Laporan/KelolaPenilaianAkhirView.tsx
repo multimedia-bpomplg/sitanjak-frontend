@@ -14,6 +14,7 @@ import {
   Edit3,
   Eye,
   GraduationCap,
+  History,
   Lock,
   PlusCircle,
   RefreshCw,
@@ -157,6 +158,8 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
   const [yearFilter, setYearFilter] = useState<string>("");
   const [monthFilter, setMonthFilter] = useState<string>("");
   const [dateFilter, setDateFilter] = useState<string>("");
+  const [includePreV2, setIncludePreV2] = useState<boolean>(false);
+  const [preV2Count, setPreV2Count] = useState<number>(0);
   const [page, setPage] = useState(1);
 
   const [selectedPeserta, setSelectedPeserta] =
@@ -169,7 +172,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
       const token = localStorage.getItem("token") ?? "";
       const [res, formasi] = await Promise.all([
         fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/penilaian-akhir/mentor/list?scope=${encodeURIComponent(role)}`,
+          `${process.env.NEXT_PUBLIC_API_URL}/penilaian-akhir/mentor/list?scope=${encodeURIComponent(role)}&includePreV2=${includePreV2 ? "1" : "0"}`,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -186,6 +189,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
 
       const json = await res.json();
       setItems(Array.isArray(json?.items) ? json.items : []);
+      setPreV2Count(Number(json?.preV2Count ?? 0));
       setFormasiTitles(
         Array.isArray(formasi) ? formasi.map((f) => f.title).filter(Boolean) : [],
       );
@@ -199,7 +203,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [role]);
+  }, [role, includePreV2]);
 
   useEffect(() => {
     fetchData();
@@ -218,6 +222,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
     yearFilter,
     monthFilter,
     dateFilter,
+    includePreV2,
   ]);
 
   const mentorOptions = useMemo(() => {
@@ -370,6 +375,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
     yearFilter,
     monthFilter,
     dateFilter,
+    includePreV2,
   ]);
 
   const scopedSummary = useMemo(() => {
@@ -985,6 +991,27 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                 }
               }}
             />
+
+            {(preV2Count > 0 || includePreV2) && (
+              <button
+                type="button"
+                onClick={() => setIncludePreV2((prev) => !prev)}
+                aria-pressed={includePreV2}
+                title="Tampilkan atau sembunyikan peserta yang sudah selesai magang sebelum rilis Sitanjak v2"
+                className={`h-9 inline-flex items-center gap-1.5 px-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                  includePreV2
+                    ? "bg-violet-50 dark:bg-violet-950/50 border-violet-300 dark:border-violet-700 text-violet-700 dark:text-violet-300"
+                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
+              >
+                <History className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  {includePreV2
+                    ? `Pra-v2 Ditampilkan (${preV2Count})`
+                    : `Tampilkan Pra-v2 (${preV2Count})`}
+                </span>
+              </button>
+            )}
           </div>
 
           {(activeFilter !== "semua" ||
@@ -996,7 +1023,8 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
             nilaiFilter !== "all" ||
             Boolean(yearFilter) ||
             Boolean(monthFilter) ||
-            Boolean(dateFilter)) && (
+            Boolean(dateFilter) ||
+            includePreV2) && (
             <button
               type="button"
               onClick={() => {
@@ -1010,6 +1038,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                 setYearFilter("");
                 setMonthFilter("");
                 setDateFilter("");
+                setIncludePreV2(false);
               }}
               className="h-9 inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition cursor-pointer ml-auto"
             >
@@ -1098,6 +1127,11 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                               {isPkpaPeserta(p) && (
                                 <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800 shrink-0">
                                   PKPA
+                                </span>
+                              )}
+                              {p.isPreV2 && (
+                                <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600 border border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700 shrink-0">
+                                  Pra-v2
                                 </span>
                               )}
                             </div>

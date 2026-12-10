@@ -48,6 +48,7 @@ export interface ManageEvaluasiItem {
   tanggalMulaiMagang?: string;
   tanggalSelesaiMagang?: string;
   statusMagang?: string;
+  isPreV2?: boolean;
   mentorName?: string;
   evaluasi: EvaluasiRecord | null;
 }

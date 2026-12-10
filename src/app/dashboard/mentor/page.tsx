@@ -99,6 +99,7 @@ type EvaluasiSummary = {
 
 type EnrichedPeserta = Peserta & {
   phase: InternshipPhase;
+  isPreV2?: boolean;
   logbookStats: LogbookStats;
   laporanAkhir: LaporanAkhirSummary | null;
   feedbackStats: FeedbackStats;
@@ -284,10 +285,13 @@ function getLaporanBadge(laporan: LaporanAkhirSummary | null) {
   }
 }
 
-function getEvaluasiBadge(evaluasi?: EvaluasiSummary | null) {
+function getEvaluasiBadge(
+  evaluasi?: EvaluasiSummary | null,
+  isPreV2?: boolean,
+) {
   if (!evaluasi) {
     return {
-      label: "Belum Mengisi",
+      label: isPreV2 ? "Pra-v2" : "Belum Mengisi",
       className:
         "bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700",
     };
@@ -442,7 +446,10 @@ export default function MentorDashboard() {
       if (activeFilter === "perlu_logbook" && p.logbookStats.menunggu === 0) {
         return false;
       }
-      if (activeFilter === "belum_dinilai" && Boolean(p.penilaianAkhir)) {
+      if (
+        activeFilter === "belum_dinilai" &&
+        (Boolean(p.penilaianAkhir) || p.isPreV2)
+      ) {
         return false;
       }
       if (activeFilter === "sudah_dinilai" && !p.penilaianAkhir) {
@@ -1191,7 +1198,7 @@ function PesertaBimbinganCard({
 }) {
   const phaseBadge = getPhaseBadge(peserta.phase);
   const laporanBadge = getLaporanBadge(peserta.laporanAkhir);
-  const evaluasiBadge = getEvaluasiBadge(peserta.evaluasi);
+  const evaluasiBadge = getEvaluasiBadge(peserta.evaluasi, peserta.isPreV2);
   const progress = calculateMagangProgress(
     peserta.tanggalMulaiMagang,
     peserta.tanggalSelesaiMagang,
@@ -1374,6 +1381,10 @@ function PesertaBimbinganCard({
               {peserta.penilaianSchedule.openDateIso
                 ? formatShortDate(peserta.penilaianSchedule.openDateIso)
                 : "H-3"}
+            </span>
+          ) : peserta.isPreV2 ? (
+            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700">
+              Pra-v2
             </span>
           ) : (
             <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70">
