@@ -5,12 +5,18 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  EyeOff,
+  Globe,
+  Loader2,
   Mail,
   MessageSquareHeart,
   Star,
   User,
   X,
 } from "lucide-react";
+import { showToast } from "@/components/ui/toastDashboard";
+
+export type LandingTextSource = "auto" | "bpom" | "mentor";
 
 export type AdminFeedbackItem = {
   _id: string;
@@ -26,6 +32,8 @@ export type AdminFeedbackItem = {
   isFeedbackMentorSent?: boolean;
   status: string;
   mentorResponse?: string;
+  showOnLanding?: boolean;
+  landingTextSource?: LandingTextSource;
   user?: {
     _id: string;
     name: string;
@@ -46,6 +54,12 @@ type Props = {
   pesertaEmail: string;
   feedbacks: AdminFeedbackItem[];
   onClose: () => void;
+  canManageLanding?: boolean;
+  onLandingUpdated?: (
+    feedbackId: string,
+    showOnLanding: boolean,
+    landingTextSource: LandingTextSource,
+  ) => void;
 };
 
 const SURVEY_LABELS: Array<{
@@ -84,9 +98,59 @@ export default function AdminFeedbackModal({
   pesertaEmail,
   feedbacks,
   onClose,
+  canManageLanding = false,
+  onLandingUpdated,
 }: Props) {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [savingLanding, setSavingLanding] = useState(false);
   const current = feedbacks[selectedIndex] || feedbacks[0];
+
+  const handleSaveLanding = async (
+    nextShow: boolean,
+    nextSource: LandingTextSource,
+  ) => {
+    if (!current || savingLanding) return;
+    try {
+      setSavingLanding(true);
+      const token = localStorage.getItem("token") || "";
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
+      const res = await fetch(
+        `${apiBase}/superadmin/feedback/${current._id}/landing-visibility`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            showOnLanding: nextShow,
+            landingTextSource: nextSource,
+          }),
+        },
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          json?.message || "Gagal memperbarui visibilitas landing page",
+        );
+      }
+      onLandingUpdated?.(current._id, nextShow, nextSource);
+      showToast.success(
+        json?.message ||
+          (nextShow
+            ? "Feedback ditampilkan di Landing Page"
+            : "Feedback disembunyikan dari Landing Page"),
+      );
+    } catch (err) {
+      showToast.error(
+        err instanceof Error
+          ? err.message
+          : "Gagal memperbarui visibilitas landing page",
+      );
+    } finally {
+      setSavingLanding(false);
+    }
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -192,6 +256,70 @@ export default function AdminFeedbackModal({
               )}
             </div>
           </div>
+
+          {canManageLanding && (
+            <div className="p-4 rounded-xl border border-sky-200/80 dark:border-sky-800/70 bg-sky-50/60 dark:bg-sky-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="space-y-0.5 min-w-0">
+                <p className="text-xs font-bold text-[#0B1B3D] dark:text-white flex items-center gap-1.5">
+                  <Globe className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                  <span>Publikasi Testimoni Landing Page</span>
+                </p>
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                  Kelola apakah feedback bulan ini ditampilkan pada halaman utama
+                  SITANJAK.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <select
+                  aria-label="Sumber teks testimoni landing page"
+                  disabled={savingLanding}
+                  value={current.landingTextSource || "auto"}
+                  onChange={(e) => {
+                    const nextSource = e.target.value as LandingTextSource;
+                    void handleSaveLanding(
+                      Boolean(current.showOnLanding),
+                      nextSource,
+                    );
+                  }}
+                  className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 cursor-pointer"
+                >
+                  <option value="auto">Otomatis (BPOM → Mentor)</option>
+                  <option value="bpom">Masukan BPOM</option>
+                  <option value="mentor">Masukan Mentor</option>
+                </select>
+
+                <button
+                  type="button"
+                  disabled={savingLanding}
+                  onClick={() =>
+                    void handleSaveLanding(
+                      !current.showOnLanding,
+                      current.landingTextSource || "auto",
+                    )
+                  }
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer disabled:opacity-60 ${
+                    current.showOnLanding
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-xs"
+                      : "bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700"
+                  }`}
+                >
+                  {savingLanding ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : current.showOnLanding ? (
+                    <Globe className="w-3.5 h-3.5" />
+                  ) : (
+                    <EyeOff className="w-3.5 h-3.5" />
+                  )}
+                  <span>
+                    {current.showOnLanding
+                      ? "Tampil di Landing"
+                      : "Tampilkan ke Landing"}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* 4 Aspek Rating Bintang (1-5) */}
           <div className="space-y-3">

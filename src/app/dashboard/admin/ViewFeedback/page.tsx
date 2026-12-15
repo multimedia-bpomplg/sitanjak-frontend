@@ -7,6 +7,8 @@ import {
   Clock,
   Download,
   Eye,
+  EyeOff,
+  Globe,
   LayoutGrid,
   MessageSquareHeart,
   RefreshCw,
@@ -19,6 +21,7 @@ import {
 } from "lucide-react";
 import AdminFeedbackModal, {
   type AdminFeedbackItem,
+  type LandingTextSource,
 } from "@/components/admin/AdminFeedbackModal";
 import PaginationFooter from "@/components/dashboard/PaginationFooter";
 import { TablePageSkeleton } from "@/components/dashboard/skeletons";
@@ -170,6 +173,60 @@ export default function ViewFeedbackAdminPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const handleLandingUpdated = useCallback(
+    (
+      feedbackId: string,
+      showOnLanding: boolean,
+      landingTextSource: LandingTextSource,
+    ) => {
+      setFeedbackList((prev) =>
+        prev.map((fb) =>
+          fb._id === feedbackId
+            ? { ...fb, showOnLanding, landingTextSource }
+            : fb,
+        ),
+      );
+    },
+    [],
+  );
+
+  const handleQuickToggleLanding = async (fb?: AdminFeedbackItem) => {
+    if (!fb) return;
+    const nextShow = !fb.showOnLanding;
+    const nextSource: LandingTextSource = fb.landingTextSource || "auto";
+    try {
+      const res = await fetch(
+        `${API_BASE}/superadmin/feedback/${fb._id}/landing-visibility`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
+          body: JSON.stringify({
+            showOnLanding: nextShow,
+            landingTextSource: nextSource,
+          }),
+        },
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || "Gagal memperbarui status landing");
+      }
+      handleLandingUpdated(fb._id, nextShow, nextSource);
+      showToast.success(
+        json?.message ||
+          (nextShow
+            ? "Ditampilkan di Landing Page"
+            : "Disembunyikan dari Landing Page"),
+      );
+    } catch (err) {
+      showToast.error(
+        err instanceof Error ? err.message : "Gagal memperbarui status landing",
+      );
+    }
+  };
 
   /* ================= HELPERS PER PESERTA ================= */
 
@@ -723,18 +780,53 @@ export default function ViewFeedbackAdminPage() {
                                 {p.unresponded} menunggu
                               </span>
                             )}
+                            {userFeedbacks.some((fb) => fb.showOnLanding) && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800">
+                                <Globe className="w-3 h-3" />
+                                Landing
+                              </span>
+                            )}
                           </div>
                         </td>
 
                         <td className="py-3.5 px-4 text-right">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetail(p)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Detail
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            {latest && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  void handleQuickToggleLanding(latest)
+                                }
+                                title={
+                                  latest.showOnLanding
+                                    ? "Sembunyikan dari Landing Page"
+                                    : "Tampilkan di Landing Page"
+                                }
+                                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                                  latest.showOnLanding
+                                    ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                                    : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                }`}
+                              >
+                                {latest.showOnLanding ? (
+                                  <Globe className="w-3.5 h-3.5" />
+                                ) : (
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                )}
+                                <span className="hidden xl:inline">
+                                  {latest.showOnLanding ? "Tayang" : "Landing"}
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => handleOpenDetail(p)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Detail
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -876,16 +968,48 @@ export default function ViewFeedbackAdminPage() {
                             Sudah direspon
                           </span>
                         )}
+                        {userFeedbacks.some((fb) => fb.showOnLanding) && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800">
+                            <Globe className="w-3 h-3" />
+                            Landing
+                          </span>
+                        )}
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleOpenDetail(p)}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Detail
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        {latest && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleQuickToggleLanding(latest)
+                            }
+                            title={
+                              latest.showOnLanding
+                                ? "Sembunyikan dari Landing Page"
+                                : "Tampilkan di Landing Page"
+                            }
+                            className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                              latest.showOnLanding
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800"
+                                : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            }`}
+                          >
+                            {latest.showOnLanding ? (
+                              <Globe className="w-3.5 h-3.5" />
+                            ) : (
+                              <EyeOff className="w-3.5 h-3.5" />
+                            )}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleOpenDetail(p)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Detail
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -910,7 +1034,12 @@ export default function ViewFeedbackAdminPage() {
         <AdminFeedbackModal
           pesertaName={modalTarget.peserta.name}
           pesertaEmail={modalTarget.peserta.email}
-          feedbacks={modalTarget.feedbacks}
+          feedbacks={
+            feedbackByUserMap.get(modalTarget.peserta._id) ||
+            modalTarget.feedbacks
+          }
+          canManageLanding
+          onLandingUpdated={handleLandingUpdated}
           onClose={() => setModalTarget(null)}
         />
       )}
