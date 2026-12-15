@@ -194,13 +194,14 @@ export async function downloadPesertaExcelMatrix(
     { wch: 6 }, // A: No.
     { wch: 42 }, // B: Nama Siswa / Mahasiswa
     { wch: 32 }, // C: Formasi
-    { wch: 36 }, // D: Jurusan dan Asal Sekolah / Universitas
-    { wch: 28 }, // E: Tanggal Pelaksanaan
-    { wch: 22 }, // F: Judul Penelitian / Kegiatan
-    { wch: 22 }, // G: Evaluasi
+    { wch: 28 }, // D: Mentor
+    { wch: 36 }, // E: Jurusan dan Asal Sekolah / Universitas
+    { wch: 28 }, // F: Tanggal Pelaksanaan
+    { wch: 22 }, // G: Judul Penelitian / Kegiatan
+    { wch: 22 }, // H: Evaluasi
   ];
 
-  const totalCols = 7;
+  const totalCols = 8;
   const maxColIdx = totalCols - 1;
 
   const setCell = (
@@ -327,6 +328,7 @@ export async function downloadPesertaExcelMatrix(
     "No.",
     "Nama Siswa / Mahasiswa",
     "Formasi",
+    "Mentor",
     "Jurusan dan Asal Sekolah / Universitas",
     "Tanggal Pelaksanaan",
     "Judul Penelitian / Kegiatan",
@@ -402,10 +404,10 @@ export async function downloadPesertaExcelMatrix(
       const groupNumber = groupIndex + 1;
 
       const mergedColsLines = Math.max(
-        estimateWrappedLines(group.jurusanAsal, colWidths[3].wch),
-        estimateWrappedLines(group.tanggalPelaksanaan, colWidths[4].wch),
-        estimateWrappedLines(group.kegiatan, colWidths[5].wch),
-        estimateWrappedLines(group.evaluasi, colWidths[6].wch),
+        estimateWrappedLines(group.jurusanAsal, colWidths[4].wch),
+        estimateWrappedLines(group.tanggalPelaksanaan, colWidths[5].wch),
+        estimateWrappedLines(group.kegiatan, colWidths[6].wch),
+        estimateWrappedLines(group.evaluasi, colWidths[7].wch),
       );
       const minPerRowFromMerge = Math.ceil(
         (mergedColsLines * 15 + 8) / group.peserta.length,
@@ -415,6 +417,7 @@ export async function downloadPesertaExcelMatrix(
         const isFirst = memberIdx === 0;
         const namaText = formatNamaWithAcademicId(p);
         const formasiText = formatPosisiLabel(p.posisi, p.subPosisi) || "-";
+        const mentorText = p.mentor?.name?.trim() || "-";
 
         setCell(
           rowIdx,
@@ -425,33 +428,39 @@ export async function downloadPesertaExcelMatrix(
         );
         setCell(rowIdx, 1, namaText, nameCellStyle, "s");
         setCell(rowIdx, 2, formasiText, centerCellStyle, "s");
+        setCell(rowIdx, 3, mentorText, centerCellStyle, "s");
         setCell(
           rowIdx,
-          3,
+          4,
           isFirst ? group.jurusanAsal : "",
           centerCellStyle,
           "s",
         );
         setCell(
           rowIdx,
-          4,
+          5,
           isFirst ? group.tanggalPelaksanaan : "",
           centerCellStyle,
           "s",
         );
-        setCell(rowIdx, 5, isFirst ? group.kegiatan : "", centerCellStyle, "s");
-        setCell(rowIdx, 6, isFirst ? group.evaluasi : "", centerCellStyle, "s");
+        setCell(rowIdx, 6, isFirst ? group.kegiatan : "", centerCellStyle, "s");
+        setCell(rowIdx, 7, isFirst ? group.evaluasi : "", centerCellStyle, "s");
 
         const nameLines = estimateWrappedLines(namaText, colWidths[1].wch);
         const formasiLines = estimateWrappedLines(
           formasiText,
           colWidths[2].wch,
         );
+        const mentorLines = estimateWrappedLines(
+          mentorText,
+          colWidths[3].wch,
+        );
         rowHeights[rowIdx] = {
           hpt: Math.max(
             20,
             nameLines * 15 + 6,
             formasiLines * 15 + 6,
+            mentorLines * 15 + 6,
             minPerRowFromMerge,
           ),
         };
@@ -459,7 +468,7 @@ export async function downloadPesertaExcelMatrix(
       });
 
       if (endRow > startRow) {
-        [0, 3, 4, 5, 6].forEach((c) => {
+        [0, 4, 5, 6, 7].forEach((c) => {
           merges.push({
             s: { r: startRow, c },
             e: { r: endRow, c },
