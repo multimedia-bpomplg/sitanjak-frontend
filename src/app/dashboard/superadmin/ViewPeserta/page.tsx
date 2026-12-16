@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Award,
   Briefcase,
   Calendar,
@@ -16,6 +17,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Trash2,
   UserCheck,
   Users,
   X,
@@ -129,6 +131,64 @@ export default function ViewPesertaSuperadminPage() {
 
   const [selectedPeserta, setSelectedPeserta] =
     useState<SuperadminPesertaItem | null>(null);
+  const [deleteTarget, setDeleteTarget] =
+    useState<SuperadminPesertaItem | null>(null);
+  const [deletingPeserta, setDeletingPeserta] = useState(false);
+
+  const handleDeletePeserta = async () => {
+    if (!deleteTarget?.pendaftaranId) return;
+    try {
+      setDeletingPeserta(true);
+      const token = localStorage.getItem("token");
+      const targetKey = encodeURIComponent(
+        deleteTarget.pesertaId ||
+          deleteTarget.email ||
+          String(deleteTarget.indexPeserta ?? 0),
+      );
+      const query = new URLSearchParams({
+        targetEmail: deleteTarget.email || "",
+        indexPeserta:
+          deleteTarget.indexPeserta !== undefined
+            ? String(deleteTarget.indexPeserta)
+            : "",
+      });
+      const res = await fetch(
+        `${API_BASE}/superadmin/pendaftaran/${deleteTarget.pendaftaranId}/peserta/${targetKey}?${query.toString()}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` },
+        },
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || "Gagal menghapus peserta");
+      }
+
+      const deletedPendId = deleteTarget.pendaftaranId;
+      const deletedPesertaId = deleteTarget.pesertaId;
+      const deletedEmail = (deleteTarget.email || "").trim().toLowerCase();
+      const matchesDeleted = (item: SuperadminPesertaItem) =>
+        item.pendaftaranId === deletedPendId &&
+        ((deletedPesertaId && item.pesertaId === deletedPesertaId) ||
+          (item.email || "").trim().toLowerCase() === deletedEmail);
+
+      setData((prev) => prev.filter((item) => !matchesDeleted(item)));
+      if (selectedPeserta && matchesDeleted(selectedPeserta)) {
+        setSelectedPeserta(null);
+      }
+      setDeleteTarget(null);
+      showToast.success(
+        json?.message || "Peserta berhasil dihapus dari Data Peserta & Pendaftaran",
+      );
+      await fetchPeserta(true);
+    } catch (err) {
+      showToast.error(
+        err instanceof Error ? err.message : "Gagal menghapus peserta",
+      );
+    } finally {
+      setDeletingPeserta(false);
+    }
+  };
 
   /* ================= FETCH ================= */
 
@@ -979,14 +1039,25 @@ export default function ViewPesertaSuperadminPage() {
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedPeserta(p)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Detail
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPeserta(p)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Detail
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget(p)}
+                            title="Hapus peserta dari Data Peserta & Pendaftaran"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 dark:border-rose-800 transition"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Hapus
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1013,7 +1084,85 @@ export default function ViewPesertaSuperadminPage() {
           onViewLogbook={handleViewLogbook}
           onViewLaporanAkhir={handleViewLaporanAkhir}
           onSuratSelesaiSuccess={() => fetchPeserta(true)}
+          onRequestDelete={(item) => setDeleteTarget(item)}
         />
+      )}
+
+      {/* ================= CONFIRM DELETE MODAL ================= */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-[60] bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !deletingPeserta) {
+              setDeleteTarget(null);
+            }
+          }}
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-rose-50 dark:bg-rose-950/40 border-b border-rose-200 dark:border-rose-900/60 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  Hapus Peserta Magang?
+                </h3>
+                <p className="text-xs text-rose-700 dark:text-rose-300">
+                  Tindakan ini bersifat permanen
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+              <p>
+                Anda akan menghapus peserta{" "}
+                <strong className="text-slate-900 dark:text-white">
+                  {deleteTarget.nama}
+                </strong>{" "}
+                ({deleteTarget.email}) dari formasi{" "}
+                <strong className="text-slate-900 dark:text-white">
+                  {formatPosisiLabel(deleteTarget.posisi, deleteTarget.subPosisi)}
+                </strong>
+                .
+              </p>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs space-y-1">
+                <p>
+                  • Peserta akan ikut terhapus dari data{" "}
+                  <b>Pendaftaran</b> (jika kelompok ber-5, otomatis menjadi 4
+                  peserta dan kuota menyesuaikan).
+                </p>
+                <p>
+                  • Jika ini merupakan peserta terakhir pada pendaftaran
+                  tersebut, data pendaftarannya juga ikut dihapus.
+                </p>
+                <p>
+                  • Akun login dan berkas aktivitas peserta ini (jika tidak
+                  dipakai di pendaftaran lain) akan dibersihkan.
+                </p>
+              </div>
+            </div>
+
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={deletingPeserta}
+                onClick={() => setDeleteTarget(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-100 transition disabled:opacity-60"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deletingPeserta}
+                onClick={handleDeletePeserta}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-700 text-white shadow-xs transition disabled:opacity-60"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deletingPeserta ? "Menghapus..." : "Ya, Hapus Peserta"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

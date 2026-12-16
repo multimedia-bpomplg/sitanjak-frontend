@@ -13,6 +13,7 @@ import {
   Phone,
   Save,
   ShieldCheck,
+  Trash2,
   User,
   UserCheck,
   X,
@@ -39,6 +40,7 @@ type MentorOption = {
 export type SuperadminPesertaItem = {
   pendaftaranId: string;
   pesertaId?: string;
+  indexPeserta?: number;
   nama: string;
   email: string;
   wa: string;
@@ -81,6 +83,7 @@ type Props = {
   onViewLogbook: (email: string) => void;
   onViewLaporanAkhir: (email: string) => void;
   onSuratSelesaiSuccess?: () => void;
+  onRequestDelete?: (peserta: SuperadminPesertaItem) => void;
 };
 
 type TabKey = "profil" | "logbook" | "laporan" | "suratSelesai" | "sertifikat";
@@ -91,6 +94,7 @@ export default function SuperadminPesertaModal({
   onViewLogbook,
   onViewLaporanAkhir,
   onSuratSelesaiSuccess,
+  onRequestDelete,
 }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("profil");
   const [displayPeserta, setDisplayPeserta] =
@@ -197,8 +201,8 @@ export default function SuperadminPesertaModal({
   };
 
   const handleSaveProfil = async () => {
-    if (!displayPeserta?.pesertaId) {
-      showToast.error("ID peserta tidak ditemukan.");
+    if (!displayPeserta?.pendaftaranId) {
+      showToast.error("ID pendaftaran peserta tidak ditemukan.");
       return;
     }
     if (
@@ -235,8 +239,20 @@ export default function SuperadminPesertaModal({
     try {
       setSavingProfil(true);
       const token = localStorage.getItem("token");
+      const targetKey = encodeURIComponent(
+        displayPeserta.pesertaId ||
+          displayPeserta.email ||
+          String(displayPeserta.indexPeserta ?? 0),
+      );
+      const query = new URLSearchParams({
+        targetEmail: displayPeserta.email || "",
+        indexPeserta:
+          displayPeserta.indexPeserta !== undefined
+            ? String(displayPeserta.indexPeserta)
+            : "",
+      });
       const res = await fetch(
-        `${API_BASE}/superadmin/pendaftaran/${displayPeserta.pendaftaranId}/peserta/${displayPeserta.pesertaId}`,
+        `${API_BASE}/superadmin/pendaftaran/${displayPeserta.pendaftaranId}/peserta/${targetKey}?${query.toString()}`,
         {
           method: "PUT",
           headers: {
@@ -439,14 +455,26 @@ export default function SuperadminPesertaModal({
                 </div>
 
                 {!editingProfil && (
-                  <button
-                    type="button"
-                    onClick={openEditProfil}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white shadow-xs transition shrink-0"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                    Edit Data
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={openEditProfil}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white shadow-xs transition"
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      Edit Data
+                    </button>
+                    {onRequestDelete && (
+                      <button
+                        type="button"
+                        onClick={() => onRequestDelete(displayPeserta)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 dark:border-rose-800 transition"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        Hapus Peserta
+                      </button>
+                    )}
+                  </div>
                 )}
               </div>
 

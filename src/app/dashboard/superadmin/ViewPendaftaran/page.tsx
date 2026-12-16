@@ -911,9 +911,17 @@ export default function ViewPendaftaranSuperadminPage() {
         prev.filter((item) => !succeededSet.has(item.email.toLowerCase())),
       );
 
-      showToast.success(
-        json?.message || "Akun peserta berhasil dibuat ulang & email terkirim",
-      );
+      const failedResults = results.filter((r) => r.action === "failed");
+      if (failedResults.length > 0) {
+        showToast.error(
+          json?.message ||
+            `${failedResults.length} akun peserta gagal dibuat ulang.`,
+        );
+      } else {
+        showToast.success(
+          json?.message || "Akun peserta berhasil dibuat ulang & email terkirim",
+        );
+      }
     } catch (err) {
       showToast.error(
         err instanceof Error ? err.message : "Gagal membuat akun ulang peserta",
