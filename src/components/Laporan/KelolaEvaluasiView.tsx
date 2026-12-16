@@ -831,10 +831,15 @@ export default function KelolaEvaluasiView({ role }: Props) {
                 <tr className="bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="py-3.5 px-4">Peserta</th>
                   <th className="py-3.5 px-4">Asal &amp; Penempatan</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">
+                    Periode Magang
+                  </th>
                   {isAdminScope && <th className="py-3.5 px-4">Mentor</th>}
-                  <th className="py-3.5 px-4">Status</th>
-                  <th className="py-3.5 px-4">Dikirim</th>
-                  <th className="py-3.5 px-4 text-right">Aksi</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Dikirim</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">
+                    Aksi
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -889,6 +894,19 @@ export default function KelolaEvaluasiView({ role }: Props) {
                             ? ` · ${item.jurusan}`
                             : ""}
                         </p>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                        {item.tanggalMulaiMagang ||
+                        item.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatDateShort(item.tanggalMulaiMagang)} –{" "}
+                            {formatDateShort(item.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
                       </td>
 
                       {isAdminScope && (

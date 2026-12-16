@@ -1,8 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Calendar, Filter, RotateCcw } from "lucide-react";
 import { BULAN_OPTIONS } from "@/lib/pesertaFilter";
 import type { DashboardFilterState, RangePreset } from "./types";
+
+const DEFAULT_JENIS_OPTIONS = [
+  { kode: "Universitas", label: "Universitas" },
+  { kode: "SMK", label: "SMK / Sederajat" },
+  { kode: "Instansi", label: "Instansi" },
+];
 
 const RANGE_PRESETS: Array<{ key: RangePreset; label: string }> = [
   { key: "all", label: "Semua Waktu" },
@@ -32,6 +39,26 @@ export default function SuperadminFilterBar({
   onChange,
   onReset,
 }: Props) {
+  const [jenisOptions, setJenisOptions] = useState(DEFAULT_JENIS_OPTIONS);
+
+  useEffect(() => {
+    const apiBase = process.env.NEXT_PUBLIC_API_URL || "";
+    if (!apiBase) return;
+    fetch(`${apiBase}/instansi`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.jenisList) && json.jenisList.length > 0) {
+          setJenisOptions(
+            json.jenisList.map((j: { kode: string; label?: string }) => ({
+              kode: j.kode,
+              label: j.label || j.kode,
+            })),
+          );
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   const hasActiveFilter =
     filters.range !== "all" ||
     Boolean(filters.posisi) ||
@@ -188,8 +215,11 @@ export default function SuperadminFilterBar({
           className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
         >
           <option value="">Semua Jenjang Asal</option>
-          <option value="Universitas">Universitas</option>
-          <option value="SMK">SMK / Sederajat</option>
+          {jenisOptions.map((j) => (
+            <option key={j.kode} value={j.kode}>
+              {j.label}
+            </option>
+          ))}
         </select>
 
         {/* Status Peserta */}

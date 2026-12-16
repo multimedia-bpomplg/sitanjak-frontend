@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  Calendar,
   CheckCircle2,
   Clock,
   Eye,
@@ -38,6 +39,17 @@ const PENGUJIAN_SUB_BAGIAN = [
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 const ITEMS_PER_PAGE = 10;
+
+function formatPeriodeDate(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
 export default function AdminUnitViewLaporanAkhirPage() {
   const [unitFormasi, setUnitFormasi] = useState<string>("");
@@ -333,16 +345,21 @@ export default function AdminUnitViewLaporanAkhirPage() {
                 <th className="py-3.5 px-4">
                   {isPengujian ? "Sub-Bagian" : "Formasi"}
                 </th>
+                <th className="py-3.5 px-4 whitespace-nowrap">
+                  Periode Magang
+                </th>
                 <th className="py-3.5 px-4">Judul / File</th>
                 <th className="py-3.5 px-4">Mentor</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">
+                  Aksi
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs sm:text-sm">
               {paginatedData.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
+                  <td colSpan={7} className="py-12 text-center text-slate-500">
                     <FileText className="w-8 h-8 mx-auto mb-2 opacity-40" />
                     Belum ada laporan akhir peserta {unitShortName}.
                   </td>
@@ -371,6 +388,18 @@ export default function AdminUnitViewLaporanAkhirPage() {
                           {formatPosisiLabel(item.posisi || effectiveUnit) ||
                             unitShortName}
                         </span>
+                      )}
+                    </td>
+                    <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                      {item.tanggalMulaiMagang ||
+                      item.tanggalSelesaiMagang ? (
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                          <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                          {formatPeriodeDate(item.tanggalMulaiMagang)} –{" "}
+                          {formatPeriodeDate(item.tanggalSelesaiMagang)}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">-</span>
                       )}
                     </td>
                     <td className="py-3.5 px-4 max-w-[260px]">

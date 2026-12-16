@@ -101,6 +101,33 @@ export default function SuperadminPesertaModal({
     useState<SuperadminPesertaItem>(peserta);
   const [mentors, setMentors] = useState<MentorOption[]>([]);
   const [formasiList, setFormasiList] = useState<IFormasi[]>([]);
+  const [jenisList, setJenisList] = useState<
+    Array<{
+      kode: string;
+      label: string;
+      requireJurusan: boolean;
+      jenjangDefault: string;
+    }>
+  >([
+    {
+      kode: "Universitas",
+      label: "Universitas",
+      requireJurusan: true,
+      jenjangDefault: "Mahasiswa",
+    },
+    {
+      kode: "SMK",
+      label: "SMK",
+      requireJurusan: true,
+      jenjangDefault: "SMA/SMK",
+    },
+    {
+      kode: "Instansi",
+      label: "Instansi",
+      requireJurusan: false,
+      jenjangDefault: "",
+    },
+  ]);
   const [currentMentor, setCurrentMentor] = useState(peserta?.mentor || null);
   const [editingMentor, setEditingMentor] = useState(false);
   const [selectedMentorId, setSelectedMentorId] = useState(
@@ -161,7 +188,27 @@ export default function SuperadminPesertaModal({
         if (Array.isArray(list)) setFormasiList(list);
       })
       .catch(() => {});
+
+    fetch(`${API_BASE}/instansi`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (Array.isArray(json?.jenisList) && json.jenisList.length > 0) {
+          setJenisList(json.jenisList);
+        }
+      })
+      .catch(() => {});
   }, [API_BASE]);
+
+  const isSiswaJenjang = (kode: string) => {
+    const clean = kode.trim().toLowerCase();
+    const matched = jenisList.find((j) => j.kode.trim().toLowerCase() === clean);
+    if (matched?.jenjangDefault) {
+      return matched.jenjangDefault === "SMA/SMK";
+    }
+    return clean === "smk" || clean === "sma" || clean === "sma/smk";
+  };
+
+  const editIsSiswa = isSiswaJenjang(editForm.asalJenis);
 
   const matchingMentors = useMemo(
     () =>
@@ -268,8 +315,8 @@ export default function SuperadminPesertaModal({
               nama: editForm.asalNama.trim(),
             },
             jurusan: editForm.jurusan.trim(),
-            nim: editForm.asalJenis === "SMK" ? "" : editForm.nim.trim(),
-            nisn: editForm.asalJenis === "SMK" ? editForm.nisn.trim() : "",
+            nim: editIsSiswa ? "" : editForm.nim.trim(),
+            nisn: editIsSiswa ? editForm.nisn.trim() : "",
             posisi: editForm.posisi.trim(),
             subPosisi: hasSubBagian ? editForm.subPosisi.trim() : "",
           }),
@@ -517,9 +564,21 @@ export default function SuperadminPesertaModal({
                         }
                         className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
                       >
-                        <option value="Universitas">Universitas</option>
-                        <option value="SMK">SMK</option>
-                        <option value="Instansi">Instansi</option>
+                        {jenisList.map((j) => (
+                          <option key={j.kode} value={j.kode}>
+                            {j.label || j.kode}
+                          </option>
+                        ))}
+                        {editForm.asalJenis &&
+                          !jenisList.some(
+                            (j) =>
+                              j.kode.toLowerCase() ===
+                              editForm.asalJenis.toLowerCase(),
+                          ) && (
+                            <option value={editForm.asalJenis}>
+                              {editForm.asalJenis}
+                            </option>
+                          )}
                       </select>
                     </div>
                     <EditInput
@@ -528,7 +587,7 @@ export default function SuperadminPesertaModal({
                           ? "Asal Sekolah (SMK)"
                           : editForm.asalJenis === "Universitas"
                             ? "Asal Universitas"
-                            : "Nama Instansi"
+                            : `Nama ${editForm.asalJenis || "Instansi"}`
                       }
                       value={editForm.asalNama}
                       onChange={(val) =>
@@ -543,15 +602,11 @@ export default function SuperadminPesertaModal({
                       }
                     />
                     <EditInput
-                      label={editForm.asalJenis === "SMK" ? "NISN" : "NIM"}
-                      value={
-                        editForm.asalJenis === "SMK"
-                          ? editForm.nisn
-                          : editForm.nim
-                      }
+                      label={editIsSiswa ? "NISN" : "NIM"}
+                      value={editIsSiswa ? editForm.nisn : editForm.nim}
                       onChange={(val) =>
                         setEditForm((prev) =>
-                          prev.asalJenis === "SMK"
+                          isSiswaJenjang(prev.asalJenis)
                             ? { ...prev, nisn: val }
                             : { ...prev, nim: val },
                         )

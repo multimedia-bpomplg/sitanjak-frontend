@@ -244,6 +244,11 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
                 href: "/dashboard/superadmin/manajemenTampilan/PanduanEdit",
                 icon: BookOpen,
               },
+              {
+                title: "Instansi & Jurusan",
+                href: "/dashboard/superadmin/manajemenTampilan/InstansiEdit",
+                icon: GraduationCap,
+              },
             ],
           },
         ],

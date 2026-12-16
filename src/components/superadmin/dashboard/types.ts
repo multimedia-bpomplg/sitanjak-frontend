@@ -7,7 +7,7 @@ export interface DashboardFilterState {
   posisi: string;
   mentorId: string;
   kategoriMagang: "" | "Reguler" | "PKPA";
-  asalJenis: "" | "Universitas" | "SMK";
+  asalJenis: string;
   statusMagang: "" | "Sedang Magang" | "Belum Waktu Magang" | "Selesai";
 }
 

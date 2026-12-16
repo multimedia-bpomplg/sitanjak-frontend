@@ -1073,19 +1073,22 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="w-[5%] py-3.5 px-4 text-center">No</th>
-                  <th className="w-[25%] py-3.5 px-4 text-left">Peserta</th>
-                  <th className="w-[22%] py-3.5 px-4 text-left">
-                    {isAdminScope
-                      ? "Unit Kerja & Mentor"
-                      : "Unit Kerja & Periode"}
+                  <th className="w-[23%] py-3.5 px-4 text-left">Peserta</th>
+                  <th className="w-[19%] py-3.5 px-4 text-left">
+                    {isAdminScope ? "Unit Kerja & Mentor" : "Unit Kerja"}
                   </th>
-                  <th className="w-[13%] py-3.5 px-4 text-center">
+                  <th className="w-[16%] py-3.5 px-4 text-left whitespace-nowrap">
+                    Periode Magang
+                  </th>
+                  <th className="w-[12%] py-3.5 px-4 text-center whitespace-nowrap">
                     Ref. Absensi
                   </th>
-                  <th className="w-[18%] py-3.5 px-4 text-center">
+                  <th className="w-[13%] py-3.5 px-4 text-center whitespace-nowrap">
                     Nilai Rata-Rata
                   </th>
-                  <th className="w-[17%] py-3.5 px-4 text-center">Aksi</th>
+                  <th className="w-[12%] py-3.5 px-4 text-center whitespace-nowrap">
+                    Aksi
+                  </th>
                 </tr>
               </thead>
 
@@ -1147,7 +1150,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                         <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
                           {p.posisi}
                         </p>
-                        {isAdminScope ? (
+                        {isAdminScope && (
                           <p className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 truncate max-w-full">
                             <UserCheck className="w-3 h-3 text-[#0284c7] shrink-0" />
                             <span className="truncate">
@@ -1156,15 +1159,22 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                                 : "Belum ada mentor"}
                             </span>
                           </p>
-                        ) : (
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
-                            {formatDateShort(p.tanggalSelesaiMagang)}
-                          </p>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-4 text-left text-xs whitespace-nowrap">
+                        {p.tanggalMulaiMagang || p.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
+                            {formatDateShort(p.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
                         {p.absensiRef &&
                         ((p.absensiRef.totalHariKerja ?? 0) > 0 ||
                           p.absensiRef.totalHari > 0) ? (
@@ -1208,7 +1218,7 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                       </td>
 
                       <td
-                        className="py-3.5 px-4 text-center"
+                        className="py-3.5 px-4 text-center whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {isAdminScope ? (

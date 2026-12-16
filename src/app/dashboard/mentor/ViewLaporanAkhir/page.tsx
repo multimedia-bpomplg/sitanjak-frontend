@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  Calendar,
   CheckCircle2,
   Clock,
   Eye,
@@ -46,6 +47,8 @@ type PesertaLaporanRow = {
   posisi: string;
   jurusan?: string;
   asal?: { jenis: string; nama: string } | null;
+  tanggalMulaiMagang?: string;
+  tanggalSelesaiMagang?: string;
   laporanAkhir: LaporanSummary | null;
 };
 
@@ -517,15 +520,18 @@ export default function ViewLaporanAkhirMentor() {
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   <th className="w-[5%] py-3.5 px-4 text-center">No</th>
-                  <th className="w-[26%] py-3.5 px-4 text-left">Peserta</th>
-                  <th className="w-[18%] py-3.5 px-4 text-left">
-                    Posisi & Jurusan
+                  <th className="w-[23%] py-3.5 px-4 text-left">Peserta</th>
+                  <th className="w-[16%] py-3.5 px-4 text-left">
+                    Posisi &amp; Jurusan
                   </th>
-                  <th className="w-[21%] py-3.5 px-4 text-left">
+                  <th className="w-[16%] py-3.5 px-4 text-left whitespace-nowrap">
+                    Periode Magang
+                  </th>
+                  <th className="w-[18%] py-3.5 px-4 text-left">
                     Dokumen Laporan
                   </th>
-                  <th className="w-[15%] py-3.5 px-4 text-center">Status</th>
-                  <th className="w-[15%] py-3.5 px-4 text-center">Aksi</th>
+                  <th className="w-[11%] py-3.5 px-4 text-center">Status</th>
+                  <th className="w-[11%] py-3.5 px-4 text-center">Aksi</th>
                 </tr>
               </thead>
 
@@ -559,6 +565,18 @@ export default function ViewLaporanAkhirMentor() {
                         {rowNumber}
                       </td>
 
+                      <td className="py-3.5 px-4 text-left text-xs whitespace-nowrap">
+                        {p.tanggalMulaiMagang || p.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
+                            {formatDateShort(p.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </td>
+
                       <td className="py-3.5 px-4 text-left">
                         <div className="flex items-center gap-3 min-w-0">
                           <div className="w-10 h-10 rounded-full bg-linear-to-br from-[#0284c7] to-blue-700 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -582,6 +600,18 @@ export default function ViewLaporanAkhirMentor() {
                         </div>
                       </td>
 
+                      <td className="py-3.5 px-4 text-left text-xs whitespace-nowrap">
+                        {p.tanggalMulaiMagang || p.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
+                            {formatDateShort(p.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
+                      </td>
+
                       <td className="py-3.5 px-4 text-left">
                         <p className="font-semibold text-slate-800 dark:text-slate-100 text-xs sm:text-sm">
                           {p.posisi}
@@ -590,6 +620,18 @@ export default function ViewLaporanAkhirMentor() {
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-44">
                             {p.jurusan}
                           </p>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 px-4 text-left text-xs whitespace-nowrap">
+                        {p.tanggalMulaiMagang || p.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
+                            {formatDateShort(p.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
                         )}
                       </td>
 

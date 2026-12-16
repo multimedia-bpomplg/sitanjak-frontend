@@ -237,7 +237,7 @@ type Peserta = {
   posisi: string;
   subPosisi: string;
 
-  asalJenis: "Universitas" | "SMK" | "Instansi" | "";
+  asalJenis: string;
   asalNama: string;
   asalNamaLainnya: string;
   jurusan: string;
@@ -325,6 +325,120 @@ function PendaftaranForm() {
   const [calendarSubKode, setCalendarSubKode] = useState<string | null>(null);
   const [formasiList, setFormasiList] = useState<IFormasi[]>([]);
   const [, setLoadingFormasi] = useState(true);
+  type JenisInstansiOption = {
+    kode: string;
+    label: string;
+    requireJurusan: boolean;
+    jenjangDefault: "Mahasiswa" | "SMA/SMK" | "";
+  };
+
+  const DEFAULT_JENIS_INSTANSI_LIST: JenisInstansiOption[] = [
+    {
+      kode: "Universitas",
+      label: "Universitas / Perguruan Tinggi",
+      requireJurusan: true,
+      jenjangDefault: "Mahasiswa",
+    },
+    {
+      kode: "SMK",
+      label: "Sekolah Menengah Kejuruan (SMK)",
+      requireJurusan: true,
+      jenjangDefault: "SMA/SMK",
+    },
+    {
+      kode: "Instansi",
+      label: "Instansi Pemerintah / Lembaga Lainnya",
+      requireJurusan: false,
+      jenjangDefault: "",
+    },
+  ];
+
+  const [jenisInstansiList, setJenisInstansiList] = useState<
+    JenisInstansiOption[]
+  >(DEFAULT_JENIS_INSTANSI_LIST);
+
+  const [instansiItemsByJenis, setInstansiItemsByJenis] = useState<
+    Record<string, Array<{ nama: string; jurusan: string[] }>>
+  >(() => ({
+    Universitas: UNIVERSITAS_LIST.filter((n) => n !== "LAINNYA").map(
+      (nama) => ({
+        nama,
+        jurusan: (JURUSAN_BY_UNIVERSITAS[nama] || []).filter(
+          (j) => j !== "LAINNYA",
+        ),
+      }),
+    ),
+    SMK: SMK_LIST.filter((n) => n !== "LAINNYA").map((nama) => ({
+      nama,
+      jurusan: (JURUSAN_SMK[nama] || []).filter((j) => j !== "LAINNYA"),
+    })),
+    Instansi: [],
+  }));
+
+  const getJenisMeta = (kode: string): JenisInstansiOption | undefined => {
+    const clean = kode.trim().toLowerCase();
+    return jenisInstansiList.find(
+      (j) => j.kode.trim().toLowerCase() === clean,
+    );
+  };
+
+  const isRequireJurusan = (kode: string): boolean => {
+    const meta = getJenisMeta(kode);
+    if (meta) return meta.requireJurusan;
+    return kode.trim().toLowerCase() !== "instansi";
+  };
+
+  const getItemsForJenis = (
+    kode: string,
+  ): Array<{ nama: string; jurusan: string[] }> => {
+    const exact = instansiItemsByJenis[kode];
+    if (Array.isArray(exact)) return exact;
+    const clean = kode.trim().toLowerCase();
+    const matchedKey = Object.keys(instansiItemsByJenis).find(
+      (k) => k.trim().toLowerCase() === clean,
+    );
+    return matchedKey ? instansiItemsByJenis[matchedKey] || [] : [];
+  };
+
+  const getInstansiSelectList = (asalJenis: string): string[] => {
+    const items = getItemsForJenis(asalJenis);
+    return [...items.map((item) => item.nama), "LAINNYA"];
+  };
+
+  const getJurusanSelectList = (asalJenis: string, asalNama: string): string[] => {
+    const sourceList = getItemsForJenis(asalJenis);
+    if (asalNama === "LAINNYA") {
+      const meta = getJenisMeta(asalJenis);
+      const fromItems = Array.from(
+        new Set(
+          sourceList.flatMap((item) =>
+            (item.jurusan || []).filter((j) => j && j.toUpperCase() !== "LAINNYA"),
+          ),
+        ),
+      );
+      if (asalJenis === "Universitas" || meta?.jenjangDefault === "Mahasiswa") {
+        const base = JURUSAN_BY_UNIVERSITAS.LAINNYA.filter(
+          (j) => j.toUpperCase() !== "LAINNYA",
+        );
+        return [...Array.from(new Set([...base, ...fromItems])), "LAINNYA"];
+      }
+      if (asalJenis === "SMK" || meta?.jenjangDefault === "SMA/SMK") {
+        const base = JURUSAN_SMK.LAINNYA.filter(
+          (j) => j.toUpperCase() !== "LAINNYA",
+        );
+        return [...Array.from(new Set([...base, ...fromItems])), "LAINNYA"];
+      }
+      return [...fromItems, "LAINNYA"];
+    }
+    const matched = sourceList.find(
+      (item) => item.nama.trim().toLowerCase() === asalNama.trim().toLowerCase(),
+    );
+    if (!matched) return ["LAINNYA"];
+    const unique = Array.from(
+      new Set(matched.jurusan.filter((j) => j && j.toUpperCase() !== "LAINNYA")),
+    );
+    return [...unique, "LAINNYA"];
+  };
 
   /* ================== LOAD PROVINSI ================== */
   useEffect(() => {
@@ -711,9 +825,12 @@ function PendaftaranForm() {
       }
 
       if (p.asalNama === "LAINNYA") {
-        if (!p.asalNamaLainnya) {
+        if (!p.asalNamaLainnya?.trim()) {
           newErrors[`asalNamaLainnya-${i}`] = true;
-        } else if (!isCapitalizeEachWord(p.asalNamaLainnya)) {
+        } else if (
+          (p.asalJenis === "Universitas" || p.asalJenis === "SMK") &&
+          !isCapitalizeEachWord(p.asalNamaLainnya)
+        ) {
           newErrors[`asalNamaLainnya-${i}`] = true;
           toast.error(
             `Nama instansi harus ditulis dengan huruf kapital di awal setiap kata.\n\nContoh: Universitas Indonesia`,
@@ -723,8 +840,8 @@ function PendaftaranForm() {
         }
       }
 
-      // jurusan hanya wajib jika bukan Instansi
-      if (p.asalJenis !== "Instansi") {
+      // jurusan hanya wajib jika jenis instansi mewajibkan jurusan
+      if (isRequireJurusan(p.asalJenis)) {
         if (!p.jurusan) {
           newErrors[`jurusan-${i}`] = true;
         }
@@ -892,12 +1009,11 @@ function PendaftaranForm() {
       ...p,
       asalNama:
         p.asalNama === "LAINNYA" ? p.asalNamaLainnya.trim() : p.asalNama,
-      jurusan:
-        p.asalJenis === "Instansi"
-          ? ""
-          : p.jurusan === "LAINNYA"
-            ? p.jurusanLainnya.trim()
-            : p.jurusan,
+      jurusan: !isRequireJurusan(p.asalJenis)
+        ? ""
+        : p.jurusan === "LAINNYA"
+          ? p.jurusanLainnya.trim()
+          : p.jurusan,
     }));
   };
 
@@ -990,6 +1106,25 @@ function PendaftaranForm() {
     };
 
     loadFormasi();
+
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/instansi`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!json) return;
+        if (Array.isArray(json.jenisList) && json.jenisList.length > 0) {
+          setJenisInstansiList(json.jenisList);
+        }
+        if (json.itemsByJenis && typeof json.itemsByJenis === "object") {
+          setInstansiItemsByJenis(json.itemsByJenis);
+        } else if (Array.isArray(json.universitas) && Array.isArray(json.smk)) {
+          setInstansiItemsByJenis({
+            Universitas: json.universitas,
+            SMK: json.smk,
+            Instansi: Array.isArray(json.instansi) ? json.instansi : [],
+          });
+        }
+      })
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -2003,17 +2138,13 @@ function PendaftaranForm() {
                       <select
                         value={peserta[i].asalJenis}
                         onChange={(e) => {
-                          const jenis = e.target.value as
-                            | "Universitas"
-                            | "SMK"
-                            | "Instansi"
-                            | "";
+                          const jenis = e.target.value;
 
                           update(i, "asalJenis", jenis);
                           update(i, "asalNama", "");
                           update(i, "asalNamaLainnya", "");
 
-                          if (jenis === "Instansi") {
+                          if (!isRequireJurusan(jenis)) {
                             update(i, "jurusan", "");
                             update(i, "jurusanLainnya", "");
                           }
@@ -2025,15 +2156,11 @@ function PendaftaranForm() {
                         }}
                       >
                         <option value="">-- Pilih Jenis Instansi --</option>
-                        <option value="Universitas">
-                          Universitas / Perguruan Tinggi
-                        </option>
-                        <option value="SMK">
-                          Sekolah Menengah Kejuruan (SMK)
-                        </option>
-                        <option value="Instansi">
-                          Instansi Pemerintah / Lembaga Lainnya
-                        </option>
+                        {jenisInstansiList.map((jenis) => (
+                          <option key={jenis.kode} value={jenis.kode}>
+                            {jenis.label}
+                          </option>
+                        ))}
                       </select>
                     </div>
                     {errors[`asalJenis-${i}`] && (
@@ -2043,11 +2170,13 @@ function PendaftaranForm() {
                     )}
                   </div>
 
-                  {/* Nama Instansi Pemerintah */}
-                  {peserta[i].asalJenis === "Instansi" && (
+                  {/* Dropdown Universitas / SMK / Instansi Lainnya */}
+                  {peserta[i].asalJenis && (
                     <div>
                       <label className="text-[11px] sm:text-xs font-semibold text-slate-700 mb-1 sm:mb-1.5 block">
-                        Nama Instansi Pemerintah / Lembaga{" "}
+                        {peserta[i].asalJenis === "Instansi"
+                          ? "Nama Instansi Pemerintah / Lembaga"
+                          : `Nama ${peserta[i].asalJenis}`}{" "}
                         <span className="text-rose-500">*</span>
                       </label>
                       <div
@@ -2055,76 +2184,46 @@ function PendaftaranForm() {
                           errors[`asalNama-${i}`] ? "form-error" : ""
                         }`}
                       >
-                        <input
+                        <select
                           value={peserta[i].asalNama}
-                          placeholder="Contoh: Dinas Kesehatan Provinsi Sumatera Selatan"
                           onChange={(e) => {
                             update(i, "asalNama", e.target.value);
+                            update(i, "asalNamaLainnya", "");
+                            update(i, "jurusan", "");
+                            update(i, "jurusanLainnya", "");
                             setErrors((p) => ({
                               ...p,
                               [`asalNama-${i}`]: false,
                             }));
                           }}
-                        />
+                        >
+                          <option value="">
+                            -- Pilih {peserta[i].asalJenis} --
+                          </option>
+                          {getInstansiSelectList(peserta[i].asalJenis).map(
+                            (item) => (
+                              <option key={item} value={item}>
+                                {item}
+                              </option>
+                            ),
+                          )}
+                        </select>
                       </div>
                       {errors[`asalNama-${i}`] && (
                         <p className="text-xs text-rose-500 mt-1">
-                          Nama instansi wajib diisi
+                          Nama {peserta[i].asalJenis} wajib dipilih
                         </p>
                       )}
                     </div>
                   )}
 
-                  {/* Dropdown Universitas / SMK */}
-                  {peserta[i].asalJenis &&
-                    peserta[i].asalJenis !== "Instansi" && (
-                      <div>
-                        <label className="text-[11px] sm:text-xs font-semibold text-slate-700 mb-1 sm:mb-1.5 block">
-                          Nama {peserta[i].asalJenis}{" "}
-                          <span className="text-rose-500">*</span>
-                        </label>
-                        <div
-                          className={`form-field ${
-                            errors[`asalNama-${i}`] ? "form-error" : ""
-                          }`}
-                        >
-                          <select
-                            value={peserta[i].asalNama}
-                            onChange={(e) => {
-                              update(i, "asalNama", e.target.value);
-                              update(i, "asalNamaLainnya", "");
-                              setErrors((p) => ({
-                                ...p,
-                                [`asalNama-${i}`]: false,
-                              }));
-                            }}
-                          >
-                            <option value="">
-                              -- Pilih {peserta[i].asalJenis} --
-                            </option>
-                            {(peserta[i].asalJenis === "Universitas"
-                              ? UNIVERSITAS_LIST
-                              : SMK_LIST
-                            ).map((item) => (
-                              <option key={item} value={item}>
-                                {item}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        {errors[`asalNama-${i}`] && (
-                          <p className="text-xs text-rose-500 mt-1">
-                            Nama {peserta[i].asalJenis} wajib dipilih
-                          </p>
-                        )}
-                      </div>
-                    )}
-
                   {/* Input Custom jika LAINNYA */}
                   {peserta[i].asalNama === "LAINNYA" && (
                     <div>
                       <label className="text-[11px] sm:text-xs font-semibold text-slate-700 mb-1 sm:mb-1.5 block">
-                        Tuliskan Nama Lengkap {peserta[i].asalJenis}{" "}
+                        {!isRequireJurusan(peserta[i].asalJenis)
+                          ? `Tuliskan Nama ${peserta[i].asalJenis}`
+                          : `Tuliskan Nama Lengkap ${peserta[i].asalJenis}`}{" "}
                         <span className="text-rose-500">*</span>
                       </label>
                       <div
@@ -2134,11 +2233,22 @@ function PendaftaranForm() {
                       >
                         <input
                           value={peserta[i].asalNamaLainnya}
-                          placeholder={`Masukkan nama ${peserta[i].asalJenis} Anda`}
+                          placeholder={
+                            peserta[i].asalJenis === "Instansi"
+                              ? "Contoh: Dinas Kesehatan Provinsi Sumatera Selatan"
+                              : `Masukkan nama ${peserta[i].asalJenis} Anda`
+                          }
                           onChange={(e) => {
                             const val = e.target.value;
                             update(i, "asalNamaLainnya", val);
-                            if (isCapitalizeEachWord(val)) {
+                            const needsCap =
+                              peserta[i].asalJenis === "Universitas" ||
+                              peserta[i].asalJenis === "SMK";
+                            if (
+                              needsCap
+                                ? isCapitalizeEachWord(val)
+                                : val.trim().length > 0
+                            ) {
                               setErrors((p) => ({
                                 ...p,
                                 [`asalNamaLainnya-${i}`]: false,
@@ -2149,19 +2259,32 @@ function PendaftaranForm() {
                       </div>
                       {errors[`asalNamaLainnya-${i}`] ? (
                         <p className="text-xs text-rose-500 mt-1">
-                          Gunakan huruf kapital di awal setiap kata
+                          {peserta[i].asalJenis === "Universitas" ||
+                          peserta[i].asalJenis === "SMK"
+                            ? "Gunakan huruf kapital di awal setiap kata"
+                            : `Nama ${peserta[i].asalJenis || "instansi"} wajib diisi`}
                         </p>
                       ) : (
                         <p className="text-xs text-slate-400 mt-1">
-                          Contoh format: <b>Universitas Indonesia</b> atau{" "}
-                          <b>SMK Negeri 1 Palembang</b>
+                          {peserta[i].asalJenis === "Universitas" ||
+                          peserta[i].asalJenis === "SMK" ? (
+                            <>
+                              Contoh format: <b>Universitas Indonesia</b> atau{" "}
+                              <b>SMK Negeri 1 Palembang</b>
+                            </>
+                          ) : (
+                            <>
+                              Contoh penulisan:{" "}
+                              <b>Dinas Kesehatan Provinsi Sumatera Selatan</b>
+                            </>
+                          )}
                         </p>
                       )}
                     </div>
                   )}
 
                   {/* Pilihan Jurusan */}
-                  {peserta[i].asalJenis !== "Instansi" &&
+                  {isRequireJurusan(peserta[i].asalJenis) &&
                     peserta[i].asalNama && (
                       <>
                         <div>
@@ -2186,13 +2309,9 @@ function PendaftaranForm() {
                               }}
                             >
                               <option value="">-- Pilih Jurusan --</option>
-                              {(peserta[i].asalJenis === "Universitas"
-                               ? JURUSAN_BY_UNIVERSITAS[
-                                    peserta[i].asalNama
-                                  ] || ["LAINNYA"]
-                                : JURUSAN_SMK[peserta[i].asalNama] || [
-                                    "LAINNYA",
-                                  ]
+                              {getJurusanSelectList(
+                                peserta[i].asalJenis,
+                                peserta[i].asalNama,
                               ).map((j) => (
                                 <option key={j} value={j}>
                                   {j}

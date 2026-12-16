@@ -41,6 +41,8 @@ export type AdminLaporanAkhirItem = {
     jenis?: string;
     nama?: string;
   } | null;
+  tanggalMulaiMagang?: string;
+  tanggalSelesaiMagang?: string;
   approvedAt?: string;
   createdAt: string;
   fileUrl?: string;

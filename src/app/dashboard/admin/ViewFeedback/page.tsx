@@ -662,10 +662,10 @@ export default function ViewFeedbackAdminPage() {
                   <th className="py-3.5 px-4 w-12 text-center">No</th>
                   <th className="py-3.5 px-4">Peserta</th>
                   <th className="py-3.5 px-4">Mentor</th>
-                  <th className="py-3.5 px-4">Periode Terbaru</th>
-                  <th className="py-3.5 px-4">Rating (1–5 Bintang)</th>
-                  <th className="py-3.5 px-4">Status Respon</th>
-                  <th className="py-3.5 px-4 text-right">Aksi</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Periode Terbaru</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Rating (1–5 Bintang)</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Status Respon</th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
@@ -740,7 +740,7 @@ export default function ViewFeedbackAdminPage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4 text-xs">
+                        <td className="py-3.5 px-4 text-xs whitespace-nowrap">
                           <p className="font-semibold text-slate-800 dark:text-slate-100">
                             {latest ? formatMonthLabel(latest.month) : "-"}
                           </p>
@@ -749,7 +749,7 @@ export default function ViewFeedbackAdminPage() {
                           </p>
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           {avgRating !== null ? (
                             <div className="space-y-1">
                               <div className="flex items-center gap-1.5">
@@ -768,29 +768,29 @@ export default function ViewFeedbackAdminPage() {
                           )}
                         </td>
 
-                        <td className="py-3.5 px-4">
+                        <td className="py-3.5 px-4 whitespace-nowrap">
                           <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
                             {p.responded > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
                                 {p.responded} direspon
                               </span>
                             )}
                             {p.unresponded > 0 && (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800">
                                 {p.unresponded} menunggu
                               </span>
                             )}
                             {userFeedbacks.some((fb) => fb.showOnLanding) && (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800">
-                                <Globe className="w-3 h-3" />
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full whitespace-nowrap bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800">
+                                <Globe className="w-3 h-3 shrink-0" />
                                 Landing
                               </span>
                             )}
                           </div>
                         </td>
 
-                        <td className="py-3.5 px-4 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                        <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5 whitespace-nowrap">
                             {latest && (
                               <button
                                 type="button"

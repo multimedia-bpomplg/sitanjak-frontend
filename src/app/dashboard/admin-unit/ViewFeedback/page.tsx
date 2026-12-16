@@ -428,15 +428,17 @@ export default function AdminUnitViewFeedbackPage() {
                         {row.totalFeedback} ulasan
                       </span>
                     </td>
-                    <td className="py-3.5 px-4 text-xs">
-                      <span className="text-emerald-600 font-semibold">
-                        {row.responded} direspon
-                      </span>
-                      {row.unresponded > 0 && (
-                        <span className="ml-2 text-amber-600 font-semibold">
-                          • {row.unresponded} menunggu
+                    <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                      <div className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full whitespace-nowrap bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                          {row.responded} direspon
                         </span>
-                      )}
+                        {row.unresponded > 0 && (
+                          <span className="inline-flex items-center px-2.5 py-0.5 rounded-full whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 font-semibold">
+                            {row.unresponded} menunggu
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       <button

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  Calendar,
   CheckCircle2,
   Clock,
   Download,
@@ -48,6 +49,17 @@ function getInitials(name = "P"): string {
       .slice(0, 2)
       .toUpperCase() || "P"
   );
+}
+
+function formatPeriodeDate(dateStr?: string | null): string {
+  if (!dateStr) return "-";
+  const d = new Date(dateStr);
+  if (Number.isNaN(d.getTime())) return dateStr;
+  return d.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 function getStatusBadge(status: string) {
@@ -571,17 +583,24 @@ export default function ViewLaporanAkhirAdminPage() {
               <tr className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase tracking-wider font-bold text-slate-500 dark:text-slate-400">
                 <th className="py-3.5 px-4 w-12 text-center">No</th>
                 <th className="py-3.5 px-4">Peserta</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">
+                  Periode Magang
+                </th>
                 <th className="py-3.5 px-4">Judul Laporan</th>
-                <th className="py-3.5 px-4">Tanggal Unggah</th>
-                <th className="py-3.5 px-4">Status</th>
-                <th className="py-3.5 px-4 text-right">Aksi</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">
+                  Tanggal Unggah
+                </th>
+                <th className="py-3.5 px-4 whitespace-nowrap">Status</th>
+                <th className="py-3.5 px-4 text-right whitespace-nowrap">
+                  Aksi
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
               {paginatedList.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="py-14 px-4 text-center text-slate-500 dark:text-slate-400"
                   >
                     <div className="flex flex-col items-center gap-2">
@@ -650,6 +669,19 @@ export default function ViewLaporanAkhirAdminPage() {
                             )}
                           </div>
                         </div>
+                      </td>
+
+                      <td className="py-3.5 px-4 text-xs whitespace-nowrap">
+                        {item.tanggalMulaiMagang ||
+                        item.tanggalSelesaiMagang ? (
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
+                            {formatPeriodeDate(item.tanggalMulaiMagang)} –{" "}
+                            {formatPeriodeDate(item.tanggalSelesaiMagang)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">-</span>
+                        )}
                       </td>
 
                       <td className="py-3.5 px-4 max-w-xs">
