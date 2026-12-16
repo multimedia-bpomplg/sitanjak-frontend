@@ -7,6 +7,7 @@ import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
 import MandatoryIzinPopup from "@/components/peserta/MandatoryIzinPopup";
 import {
   clearAuthSession,
+  getDashboardPathByRoles,
   hasBrowserCookie,
   isJwtExpired,
   parseJwtPayload,
@@ -29,6 +30,7 @@ export default function PesertaLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
   const [serverTime, setServerTime] = useState<string>("--.--.--");
 
   useEffect(() => {
@@ -42,16 +44,25 @@ export default function PesertaLayout({
     }
 
     const payload = parseJwtPayload(token);
-    if (!payload) {
+    const roles = Array.isArray(payload?.roles)
+      ? payload.roles.map((r) => String(r || "").trim().toLowerCase())
+      : [];
+    if (!payload || roles.length === 0) {
       clearAuthSession();
       router.replace("/auth/login");
       return;
     }
 
+    if (!roles.includes("peserta")) {
+      router.replace(getDashboardPathByRoles(roles));
+      return;
+    }
+
     if (!hasBrowserCookie("token")) {
-      const roles = Array.isArray(payload.roles) ? payload.roles : ["peserta"];
       persistAuthCookies(token, roles);
     }
+
+    setAuthorized(true);
   }, [router]);
 
   // Live WIB (GMT+7) server clock
@@ -75,7 +86,7 @@ export default function PesertaLayout({
     return () => clearInterval(timer);
   }, []);
 
-  if (!mounted) {
+  if (!mounted || !authorized) {
     return null;
   }
 

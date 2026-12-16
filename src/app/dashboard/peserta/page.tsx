@@ -22,7 +22,11 @@ import { InstallAppModal } from "@/components/peserta/InstallAppModal";
 import { LengkapiProfilModal } from "@/components/peserta/LengkapiProfilModal";
 import { HorseshoeProgressCard } from "@/components/peserta/HorseshoeProgressCard";
 import { PesertaAvatar } from "@/components/peserta/PesertaAvatar";
-import { clearAuthSession, parseJwtPayload } from "@/lib/authSession";
+import {
+  clearAuthSession,
+  getDashboardPathByRoles,
+  parseJwtPayload,
+} from "@/lib/authSession";
 
 /* ================= TYPES ================= */
 
@@ -233,6 +237,14 @@ export default function PesertaDashboard() {
     }
 
     const payload = parseJwtPayload(token);
+    const roles = Array.isArray(payload?.roles)
+      ? payload.roles.map((r) => String(r || "").trim().toLowerCase())
+      : [];
+    if (!roles.includes("peserta")) {
+      window.location.replace(getDashboardPathByRoles(roles));
+      return;
+    }
+
     if (payload?.email) {
       setEmailLogin(String(payload.email).trim());
       if (payload.name) {

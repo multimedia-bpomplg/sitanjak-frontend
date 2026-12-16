@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { isJwtExpired, parseJwtPayload } from "./lib/authSession";
+import {
+  getDashboardPathByRoles,
+  isJwtExpired,
+  parseJwtPayload,
+} from "./lib/authSession";
 
 export async function middleware(req: NextRequest) {
   const token = req.cookies.get("token")?.value;
@@ -83,6 +87,17 @@ export async function middleware(req: NextRequest) {
       response.cookies.delete("roles");
     }
     return response;
+  }
+
+  if (path.startsWith("/dashboard/peserta")) {
+    const payload = parseJwtPayload(token);
+    const roles = Array.isArray(payload?.roles)
+      ? payload.roles.map((r) => String(r || "").trim().toLowerCase())
+      : [];
+    if (!roles.includes("peserta")) {
+      const targetPath = getDashboardPathByRoles(roles);
+      return NextResponse.redirect(new URL(targetPath, req.url));
+    }
   }
 
   return NextResponse.next();

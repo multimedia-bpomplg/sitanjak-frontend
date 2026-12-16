@@ -2,11 +2,11 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "SI TANJAK - Peserta Magang BPOM Palembang",
+    name: "SI TANJAK - Portal Magang BPOM Palembang",
     short_name: "SI TANJAK",
     description:
-      "Portal Peserta Magang Balai Besar POM di Palembang untuk absensi, logbook harian, dan progres magang.",
-    start_url: "/dashboard/peserta",
+      "Sistem Informasi Tahapan dan Jangkauan Magang Akademik Balai Besar POM di Palembang.",
+    start_url: "/auth/login",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

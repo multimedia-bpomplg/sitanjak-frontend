@@ -114,3 +114,20 @@ export function clearAuthSession(): void {
     document.cookie = `roles=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
   }
 }
+
+/**
+ * Resolves the default dashboard path for the given user role list.
+ */
+export function getDashboardPathByRoles(roles?: unknown): string {
+  const list = Array.isArray(roles)
+    ? roles.map((r) => String(r || "").trim().toLowerCase())
+    : [];
+  if (list.includes("superadmin")) return "/dashboard/superadmin";
+  if (list.includes("admin")) return "/dashboard/admin";
+  if (list.includes("admin_unit") || list.includes("admin_pengujian")) {
+    return "/dashboard/admin-unit";
+  }
+  if (list.includes("mentor")) return "/dashboard/mentor";
+  if (list.includes("peserta")) return "/dashboard/peserta";
+  return "/auth/login";
+}
