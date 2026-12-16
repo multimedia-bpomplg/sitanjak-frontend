@@ -6,10 +6,12 @@ import {
   Briefcase,
   Building2,
   Calendar,
+  Edit3,
   FileText,
   GraduationCap,
   Mail,
   Phone,
+  Save,
   ShieldCheck,
   User,
   UserCheck,
@@ -20,7 +22,11 @@ import SertifikatUpload from "./SertifikatUpload";
 import { showToast } from "@/components/ui/toastDashboard";
 import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
-import { formatPosisiLabel } from "@/services/formasiService";
+import {
+  fetchFormasi,
+  formatPosisiLabel,
+  IFormasi,
+} from "@/services/formasiService";
 
 type MentorOption = {
   _id: string;
@@ -87,7 +93,10 @@ export default function SuperadminPesertaModal({
   onSuratSelesaiSuccess,
 }: Props) {
   const [activeTab, setActiveTab] = useState<TabKey>("profil");
+  const [displayPeserta, setDisplayPeserta] =
+    useState<SuperadminPesertaItem>(peserta);
   const [mentors, setMentors] = useState<MentorOption[]>([]);
+  const [formasiList, setFormasiList] = useState<IFormasi[]>([]);
   const [currentMentor, setCurrentMentor] = useState(peserta?.mentor || null);
   const [editingMentor, setEditingMentor] = useState(false);
   const [selectedMentorId, setSelectedMentorId] = useState(
@@ -95,11 +104,40 @@ export default function SuperadminPesertaModal({
   );
   const [savingMentor, setSavingMentor] = useState(false);
 
+  const [editingProfil, setEditingProfil] = useState(false);
+  const [savingProfil, setSavingProfil] = useState(false);
+  const [editForm, setEditForm] = useState({
+    nama: peserta?.nama || "",
+    email: peserta?.email || "",
+    wa: peserta?.wa || "",
+    asalJenis: peserta?.asal?.jenis || "Universitas",
+    asalNama: peserta?.asal?.nama || "",
+    jurusan: peserta?.jurusan || "",
+    nim: peserta?.nim || "",
+    nisn: peserta?.nisn || "",
+    posisi: peserta?.posisi || "",
+    subPosisi: peserta?.subPosisi || "",
+  });
+
   const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 
   useEffect(() => {
+    setDisplayPeserta(peserta);
     setCurrentMentor(peserta?.mentor || null);
     setSelectedMentorId(peserta?.mentor?._id || "");
+    setEditingProfil(false);
+    setEditForm({
+      nama: peserta?.nama || "",
+      email: peserta?.email || "",
+      wa: peserta?.wa || "",
+      asalJenis: peserta?.asal?.jenis || "Universitas",
+      asalNama: peserta?.asal?.nama || "",
+      jurusan: peserta?.jurusan || "",
+      nim: peserta?.nim || "",
+      nisn: peserta?.nisn || "",
+      posisi: peserta?.posisi || "",
+      subPosisi: peserta?.subPosisi || "",
+    });
   }, [peserta]);
 
   useEffect(() => {
@@ -113,6 +151,12 @@ export default function SuperadminPesertaModal({
         if (Array.isArray(list)) setMentors(list);
       })
       .catch(() => {});
+
+    fetchFormasi()
+      .then((list) => {
+        if (Array.isArray(list)) setFormasiList(list);
+      })
+      .catch(() => {});
   }, [API_BASE]);
 
   const matchingMentors = useMemo(
@@ -120,10 +164,123 @@ export default function SuperadminPesertaModal({
       mentors.filter(
         (m) =>
           m.status?.toLowerCase() !== "nonaktif" &&
-          isMatchingMentorFormasi(peserta?.posisi, m.posisiMentor),
+          isMatchingMentorFormasi(displayPeserta?.posisi, m.posisiMentor),
       ),
-    [mentors, peserta?.posisi],
+    [mentors, displayPeserta?.posisi],
   );
+
+  const selectedFormasiObj = useMemo(
+    () =>
+      formasiList.find(
+        (f) =>
+          f.title.trim().toLowerCase() ===
+          editForm.posisi.trim().toLowerCase(),
+      ),
+    [formasiList, editForm.posisi],
+  );
+
+  const openEditProfil = () => {
+    setEditingMentor(false);
+    setEditForm({
+      nama: displayPeserta?.nama || "",
+      email: displayPeserta?.email || "",
+      wa: displayPeserta?.wa || "",
+      asalJenis: displayPeserta?.asal?.jenis || "Universitas",
+      asalNama: displayPeserta?.asal?.nama || "",
+      jurusan: displayPeserta?.jurusan || "",
+      nim: displayPeserta?.nim || "",
+      nisn: displayPeserta?.nisn || "",
+      posisi: displayPeserta?.posisi || "",
+      subPosisi: displayPeserta?.subPosisi || "",
+    });
+    setEditingProfil(true);
+  };
+
+  const handleSaveProfil = async () => {
+    if (!displayPeserta?.pesertaId) {
+      showToast.error("ID peserta tidak ditemukan.");
+      return;
+    }
+    if (
+      !editForm.nama.trim() ||
+      !editForm.email.trim() ||
+      !editForm.wa.trim() ||
+      !editForm.asalNama.trim() ||
+      !editForm.jurusan.trim() ||
+      !editForm.posisi.trim()
+    ) {
+      showToast.error(
+        "Nama, email, WhatsApp, asal instansi, jurusan, dan formasi wajib diisi.",
+      );
+      return;
+    }
+
+    const hasSubBagian =
+      Array.isArray(selectedFormasiObj?.subBagian) &&
+      selectedFormasiObj!.subBagian.length > 0;
+    const isPosisiChanged =
+      editForm.posisi.trim().toLowerCase() !==
+      (displayPeserta?.posisi || "").trim().toLowerCase();
+    if (
+      hasSubBagian &&
+      (isPosisiChanged || Boolean(displayPeserta?.subPosisi)) &&
+      !editForm.subPosisi.trim()
+    ) {
+      showToast.error(
+        `Bagian / laboratorium untuk "${selectedFormasiObj!.title}" wajib dipilih.`,
+      );
+      return;
+    }
+
+    try {
+      setSavingProfil(true);
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${API_BASE}/superadmin/pendaftaran/${displayPeserta.pendaftaranId}/peserta/${displayPeserta.pesertaId}`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            nama: editForm.nama.trim(),
+            email: editForm.email.trim().toLowerCase(),
+            wa: editForm.wa.trim(),
+            asal: {
+              jenis: editForm.asalJenis,
+              nama: editForm.asalNama.trim(),
+            },
+            jurusan: editForm.jurusan.trim(),
+            nim: editForm.asalJenis === "SMK" ? "" : editForm.nim.trim(),
+            nisn: editForm.asalJenis === "SMK" ? editForm.nisn.trim() : "",
+            posisi: editForm.posisi.trim(),
+            subPosisi: hasSubBagian ? editForm.subPosisi.trim() : "",
+          }),
+        },
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json?.message || "Gagal memperbarui data peserta");
+      }
+
+      const updated: SuperadminPesertaItem | undefined = json?.data;
+      if (updated) {
+        setDisplayPeserta(updated);
+        setCurrentMentor(updated.mentor || null);
+        setSelectedMentorId(updated.mentor?._id || "");
+      }
+      setEditingProfil(false);
+      showToast.success(json?.message || "Data peserta berhasil diperbarui");
+      onSuratSelesaiSuccess?.();
+    } catch (err) {
+      showToast.error(
+        err instanceof Error ? err.message : "Gagal memperbarui data peserta",
+      );
+    } finally {
+      setSavingProfil(false);
+    }
+  };
 
   const handleSaveMentor = async () => {
     if (!selectedMentorId) {
@@ -134,7 +291,7 @@ export default function SuperadminPesertaModal({
       setSavingMentor(true);
       const token = localStorage.getItem("token");
       const res = await fetch(
-        `${API_BASE}/admin/pendaftaran/${peserta.pendaftaranId}/mentor-peserta`,
+        `${API_BASE}/admin/pendaftaran/${displayPeserta.pendaftaranId}/mentor-peserta`,
         {
           method: "PUT",
           headers: {
@@ -142,7 +299,7 @@ export default function SuperadminPesertaModal({
             Authorization: `Bearer ${token}`,
           },
           body: JSON.stringify({
-            email: peserta.email,
+            email: displayPeserta.email,
             mentorId: selectedMentorId,
           }),
         },
@@ -181,7 +338,7 @@ export default function SuperadminPesertaModal({
   }, [onClose]);
 
   const initials =
-    peserta?.nama
+    displayPeserta?.nama
       ?.split(" ")
       .filter(Boolean)
       .map((p) => p[0])
@@ -193,7 +350,7 @@ export default function SuperadminPesertaModal({
     <div
       className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget && !savingProfil) onClose();
       }}
     >
       <div className="w-full max-w-3xl max-h-[90vh] rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl flex flex-col overflow-hidden">
@@ -206,17 +363,20 @@ export default function SuperadminPesertaModal({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-lg sm:text-xl font-bold truncate">
-                  {peserta?.nama}
+                  {displayPeserta?.nama}
                 </h2>
-                {isPkpaPeserta(peserta) && (
+                {isPkpaPeserta(displayPeserta) && (
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-white/20 border border-white/30 text-white shrink-0">
                     PKPA
                   </span>
                 )}
               </div>
               <p className="text-xs text-sky-100 truncate">
-                {peserta?.email} •{" "}
-                {formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
+                {displayPeserta?.email} •{" "}
+                {formatPosisiLabel(
+                  displayPeserta?.posisi,
+                  displayPeserta?.subPosisi,
+                )}
               </p>
             </div>
           </div>
@@ -263,73 +423,285 @@ export default function SuperadminPesertaModal({
         {/* Content */}
         <div className="p-5 sm:p-6 overflow-y-auto">
           {activeTab === "profil" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <InfoCard
-                icon={<User className="w-4 h-4" />}
-                label="Nama Lengkap"
-                value={peserta?.nama}
-              />
-              <InfoCard
-                icon={<Mail className="w-4 h-4" />}
-                label="Email"
-                value={peserta?.email}
-              />
-              <InfoCard
-                icon={<Phone className="w-4 h-4" />}
-                label="WhatsApp"
-                value={peserta?.wa}
-              />
-              <InfoCard
-                icon={<Briefcase className="w-4 h-4" />}
-                label="Posisi / Formasi"
-                value={formatPosisiLabel(peserta?.posisi, peserta?.subPosisi)}
-              />
-              <InfoCard
-                icon={<Building2 className="w-4 h-4" />}
-                label={
-                  peserta?.asal?.jenis === "SMK"
-                    ? "Asal Sekolah (SMK)"
-                    : peserta?.asal?.jenis === "Universitas"
-                      ? "Asal Universitas"
-                      : "Instansi / Asal Sekolah"
-                }
-                value={peserta?.asal?.nama || "-"}
-              />
-              <InfoCard
-                icon={<GraduationCap className="w-4 h-4" />}
-                label="Jurusan"
-                value={peserta?.jurusan || "-"}
-              />
-              <InfoCard
-                icon={<UserCheck className="w-4 h-4" />}
-                label={
-                  peserta?.asal?.jenis === "SMK" ||
-                  (!peserta?.nim && peserta?.nisn)
-                    ? "NISN"
-                    : "NIM"
-                }
-                value={peserta?.nim || peserta?.nisn || "-"}
-              />
-              <InfoCard
-                icon={<ShieldCheck className="w-4 h-4" />}
-                label="Status Akun"
-                value={
-                  peserta?.isTerdaftar
-                    ? peserta.statusAkun === "Nonaktif"
-                      ? "Sudah Memiliki Akun (Nonaktif)"
-                      : "Sudah Memiliki Akun (Aktif)"
-                    : "Belum Ada Akun"
-                }
-              />
-              <div className="sm:col-span-2">
-                <InfoCard
-                  icon={<Calendar className="w-4 h-4" />}
-                  label="Periode Magang"
-                  value={`${peserta?.tanggalMulaiMagang || "-"} s/d ${peserta?.tanggalSelesaiMagang || "-"}`}
-                />
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                    {editingProfil
+                      ? "Edit Data Utama Peserta"
+                      : "Informasi Utama Peserta"}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {editingProfil
+                      ? "Perubahan data akan otomatis tersinkron ke akun peserta terkait."
+                      : "Perubahan tanggal mulai magang dilakukan melalui menu Pendaftaran."}
+                  </p>
+                </div>
+
+                {!editingProfil && (
+                  <button
+                    type="button"
+                    onClick={openEditProfil}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white shadow-xs transition shrink-0"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    Edit Data
+                  </button>
+                )}
               </div>
 
-              <div className="sm:col-span-2 p-4 rounded-2xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/70 dark:bg-sky-950/30 space-y-3">
+              {editingProfil ? (
+                <div className="rounded-2xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/40 dark:bg-sky-950/20 p-4 space-y-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <EditInput
+                      label="Nama Lengkap"
+                      value={editForm.nama}
+                      onChange={(val) =>
+                        setEditForm((prev) => ({ ...prev, nama: val }))
+                      }
+                    />
+                    <EditInput
+                      label="Email"
+                      type="email"
+                      value={editForm.email}
+                      onChange={(val) =>
+                        setEditForm((prev) => ({ ...prev, email: val }))
+                      }
+                    />
+                    <EditInput
+                      label="WhatsApp"
+                      value={editForm.wa}
+                      onChange={(val) =>
+                        setEditForm((prev) => ({ ...prev, wa: val }))
+                      }
+                    />
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Jenis Asal Instansi
+                      </label>
+                      <select
+                        value={editForm.asalJenis}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            asalJenis: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                      >
+                        <option value="Universitas">Universitas</option>
+                        <option value="SMK">SMK</option>
+                        <option value="Instansi">Instansi</option>
+                      </select>
+                    </div>
+                    <EditInput
+                      label={
+                        editForm.asalJenis === "SMK"
+                          ? "Asal Sekolah (SMK)"
+                          : editForm.asalJenis === "Universitas"
+                            ? "Asal Universitas"
+                            : "Nama Instansi"
+                      }
+                      value={editForm.asalNama}
+                      onChange={(val) =>
+                        setEditForm((prev) => ({ ...prev, asalNama: val }))
+                      }
+                    />
+                    <EditInput
+                      label="Jurusan"
+                      value={editForm.jurusan}
+                      onChange={(val) =>
+                        setEditForm((prev) => ({ ...prev, jurusan: val }))
+                      }
+                    />
+                    <EditInput
+                      label={editForm.asalJenis === "SMK" ? "NISN" : "NIM"}
+                      value={
+                        editForm.asalJenis === "SMK"
+                          ? editForm.nisn
+                          : editForm.nim
+                      }
+                      onChange={(val) =>
+                        setEditForm((prev) =>
+                          prev.asalJenis === "SMK"
+                            ? { ...prev, nisn: val }
+                            : { ...prev, nim: val },
+                        )
+                      }
+                    />
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Posisi / Formasi
+                      </label>
+                      {formasiList.length > 0 ? (
+                        <select
+                          value={editForm.posisi}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setEditForm((prev) => ({
+                              ...prev,
+                              posisi: val,
+                              subPosisi:
+                                val.trim().toLowerCase() ===
+                                prev.posisi.trim().toLowerCase()
+                                  ? prev.subPosisi
+                                  : "",
+                            }));
+                          }}
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                        >
+                          <option value="">-- Pilih Formasi --</option>
+                          {formasiList.map((f) => (
+                            <option key={f._id} value={f.title}>
+                              {f.title}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          value={editForm.posisi}
+                          onChange={(e) =>
+                            setEditForm((prev) => ({
+                              ...prev,
+                              posisi: e.target.value,
+                            }))
+                          }
+                          className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                        />
+                      )}
+                    </div>
+
+                    {selectedFormasiObj?.subBagian &&
+                      selectedFormasiObj.subBagian.length > 0 && (
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                            Bagian / Sub-Posisi ({selectedFormasiObj.title})
+                          </label>
+                          <select
+                            value={editForm.subPosisi}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({
+                                ...prev,
+                                subPosisi: e.target.value,
+                              }))
+                            }
+                            className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                          >
+                            <option value="">-- Pilih Bagian --</option>
+                            {selectedFormasiObj.subBagian.map((sub) => (
+                              <option key={sub.kode} value={sub.title}>
+                                {sub.title}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                  </div>
+
+                  {currentMentor &&
+                    editForm.posisi.trim().toLowerCase() !==
+                      (displayPeserta?.posisi || "").trim().toLowerCase() && (
+                      <p className="text-[11px] font-medium text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-xl px-3 py-2">
+                        Catatan: Jika formasi diubah ke unit lain, mentor
+                        pembimbing saat ini ({currentMentor.name}) akan direset
+                        agar dapat dipilih ulang sesuai formasi baru.
+                      </p>
+                    )}
+
+                  <div className="flex justify-end gap-2 pt-1">
+                    <button
+                      type="button"
+                      disabled={savingProfil}
+                      onClick={() => setEditingProfil(false)}
+                      className="px-3.5 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 transition disabled:opacity-60"
+                    >
+                      Batal
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingProfil}
+                      onClick={handleSaveProfil}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition disabled:opacity-60"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {savingProfil ? "Menyimpan..." : "Simpan Perubahan"}
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <InfoCard
+                    icon={<User className="w-4 h-4" />}
+                    label="Nama Lengkap"
+                    value={displayPeserta?.nama}
+                  />
+                  <InfoCard
+                    icon={<Mail className="w-4 h-4" />}
+                    label="Email"
+                    value={displayPeserta?.email}
+                  />
+                  <InfoCard
+                    icon={<Phone className="w-4 h-4" />}
+                    label="WhatsApp"
+                    value={displayPeserta?.wa}
+                  />
+                  <InfoCard
+                    icon={<Briefcase className="w-4 h-4" />}
+                    label="Posisi / Formasi"
+                    value={formatPosisiLabel(
+                      displayPeserta?.posisi,
+                      displayPeserta?.subPosisi,
+                    )}
+                  />
+                  <InfoCard
+                    icon={<Building2 className="w-4 h-4" />}
+                    label={
+                      displayPeserta?.asal?.jenis === "SMK"
+                        ? "Asal Sekolah (SMK)"
+                        : displayPeserta?.asal?.jenis === "Universitas"
+                          ? "Asal Universitas"
+                          : "Instansi / Asal Sekolah"
+                    }
+                    value={displayPeserta?.asal?.nama || "-"}
+                  />
+                  <InfoCard
+                    icon={<GraduationCap className="w-4 h-4" />}
+                    label="Jurusan"
+                    value={displayPeserta?.jurusan || "-"}
+                  />
+                  <InfoCard
+                    icon={<UserCheck className="w-4 h-4" />}
+                    label={
+                      displayPeserta?.asal?.jenis === "SMK" ||
+                      (!displayPeserta?.nim && displayPeserta?.nisn)
+                        ? "NISN"
+                        : "NIM"
+                    }
+                    value={displayPeserta?.nim || displayPeserta?.nisn || "-"}
+                  />
+                  <InfoCard
+                    icon={<ShieldCheck className="w-4 h-4" />}
+                    label="Status Akun"
+                    value={
+                      displayPeserta?.isTerdaftar
+                        ? displayPeserta.statusAkun === "Nonaktif"
+                          ? "Sudah Memiliki Akun (Nonaktif)"
+                          : "Sudah Memiliki Akun (Aktif)"
+                        : "Belum Ada Akun"
+                    }
+                  />
+                  <div className="sm:col-span-2">
+                    <InfoCard
+                      icon={<Calendar className="w-4 h-4" />}
+                      label="Periode Magang (Ubah awal mulai di menu Pendaftaran)"
+                      value={`${displayPeserta?.tanggalMulaiMagang || "-"} s/d ${displayPeserta?.tanggalSelesaiMagang || "-"}`}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <div className="p-4 rounded-2xl border border-sky-200 dark:border-sky-800/70 bg-sky-50/70 dark:bg-sky-950/30 space-y-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3">
                     <div className="w-9 h-9 rounded-xl bg-[#0284c7] text-white flex items-center justify-center shrink-0">
@@ -381,7 +753,7 @@ export default function SuperadminPesertaModal({
                 {editingMentor && (
                   <div className="pt-2 border-t border-sky-200/70 dark:border-sky-800/60 space-y-2.5">
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      Pilih Mentor (Formasi: {peserta?.posisi || "-"})
+                      Pilih Mentor (Formasi: {displayPeserta?.posisi || "-"})
                     </label>
                     <select
                       value={selectedMentorId}
@@ -404,7 +776,7 @@ export default function SuperadminPesertaModal({
                     {matchingMentors.length === 0 && (
                       <p className="text-[11px] text-amber-600 dark:text-amber-400">
                         Belum ada mentor aktif yang terdaftar untuk formasi{" "}
-                        <b>{peserta?.posisi || "-"}</b>.
+                        <b>{displayPeserta?.posisi || "-"}</b>.
                       </p>
                     )}
                     <div className="flex justify-end gap-2">
@@ -444,7 +816,7 @@ export default function SuperadminPesertaModal({
               </p>
               <button
                 type="button"
-                onClick={() => onViewLogbook(peserta?.email)}
+                onClick={() => onViewLogbook(displayPeserta?.email)}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition"
               >
                 <BookOpen className="w-4 h-4" />
@@ -466,7 +838,7 @@ export default function SuperadminPesertaModal({
               </p>
               <button
                 type="button"
-                onClick={() => onViewLaporanAkhir(peserta?.email)}
+                onClick={() => onViewLaporanAkhir(displayPeserta?.email)}
                 className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-[#0284c7] hover:bg-sky-700 text-white text-sm font-semibold shadow-sm transition"
               >
                 <FileText className="w-4 h-4" />
@@ -477,7 +849,7 @@ export default function SuperadminPesertaModal({
 
           {activeTab === "suratSelesai" && (
             <SuratSelesaiUpload
-              peserta={peserta}
+              peserta={displayPeserta}
               onSuccess={() => {
                 onSuratSelesaiSuccess?.();
               }}
@@ -486,7 +858,7 @@ export default function SuperadminPesertaModal({
 
           {activeTab === "sertifikat" && (
             <SertifikatUpload
-              peserta={peserta}
+              peserta={displayPeserta}
               onSuccess={() => {
                 onSuratSelesaiSuccess?.();
               }}
@@ -516,6 +888,32 @@ function InfoCard({
       <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 break-words">
         {value || "-"}
       </p>
+    </div>
+  );
+}
+
+function EditInput({
+  label,
+  value,
+  onChange,
+  type = "text",
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+}) {
+  return (
+    <div>
+      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+        {label}
+      </label>
+      <input
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+      />
     </div>
   );
 }

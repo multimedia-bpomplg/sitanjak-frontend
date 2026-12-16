@@ -151,7 +151,21 @@ export default function ViewPesertaSuperadminPage() {
       }
 
       const jsonPeserta = await resPeserta.json();
-      setData(Array.isArray(jsonPeserta) ? jsonPeserta : []);
+      const nextList: SuperadminPesertaItem[] = Array.isArray(jsonPeserta)
+        ? jsonPeserta
+        : [];
+      setData(nextList);
+      setSelectedPeserta((current) => {
+        if (!current) return null;
+        return (
+          nextList.find(
+            (item) =>
+              item.pendaftaranId === current.pendaftaranId &&
+              ((item.pesertaId && item.pesertaId === current.pesertaId) ||
+                item.email === current.email),
+          ) || current
+        );
+      });
 
       if (resSurat && resSurat.ok) {
         const jsonSurat = await resSurat.json();

@@ -247,7 +247,12 @@ export default function ViewPendaftaranSuperadminPage() {
   /* ---------- Edit Data Peserta (Superadmin Exclusive) ---------- */
   const [editMode, setEditMode] = useState(false);
   const [editedPeserta, setEditedPeserta] = useState<PesertaItem[]>([]);
+  const [bulkStartDate, setBulkStartDate] = useState("");
   const [savingEditData, setSavingEditData] = useState(false);
+  const [emailChangedTargets, setEmailChangedTargets] = useState<
+    Array<{ nama: string; email: string }>
+  >([]);
+  const [recreatingAccounts, setRecreatingAccounts] = useState(false);
 
   /* ---------- Bulk Delete (Superadmin Exclusive) ---------- */
   const [deleteMode, setDeleteMode] = useState(false);
@@ -334,6 +339,8 @@ export default function ViewPendaftaranSuperadminPage() {
     setNewPosisiValue("");
     setNewSubPosisiValue("");
     setEditMode(false);
+    setEmailChangedTargets([]);
+    setBulkStartDate(item.peserta[0]?.tanggalMulaiMagang || "");
     setEditedPeserta(
       item.peserta.map((p) => ({
         ...p,
@@ -813,8 +820,170 @@ export default function ViewPendaftaranSuperadminPage() {
     }
   };
 
-  const handleSaveEditData = async () => {
+  const liveChangedEmailTargets = useMemo(() => {
+    if (!selected || !editMode) return [] as Array<{ nama: string; email: string }>;
+    const list: Array<{ nama: string; email: string }> = [];
+    for (let idx = 0; idx < editedPeserta.length; idx++) {
+      const origEmail = (selected.peserta[idx]?.email || "").trim().toLowerCase();
+      const nextEmail = (editedPeserta[idx]?.email || "").trim().toLowerCase();
+      if (nextEmail && origEmail !== nextEmail) {
+        list.push({
+          nama: editedPeserta[idx]?.nama || selected.peserta[idx]?.nama || `Peserta ${idx + 1}`,
+          email: nextEmail,
+        });
+      }
+    }
+    return list;
+  }, [selected, editMode, editedPeserta]);
+
+  const executeRecreateAccounts = async (
+    pendaftaranId: string,
+    emails: string[],
+  ) => {
+    if (emails.length === 0) return;
+
+    try {
+      setRecreatingAccounts(true);
+      const token = localStorage.getItem("token");
+      const res = await fetch(
+        `${API_BASE}/pendaftaran/${pendaftaranId}/recreate-accounts`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ emails }),
+        },
+      );
+
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json?.message || "Gagal membuat akun ulang peserta");
+      }
+
+      const updatedDoc: Pendaftaran | undefined = json?.data;
+      if (updatedDoc) {
+        setSelected(updatedDoc);
+        setData((prev) =>
+          prev.map((d) => (d._id === updatedDoc._id ? updatedDoc : d)),
+        );
+      }
+
+      const results: Array<{
+        email: string;
+        action: string;
+        user?: { _id: string; name: string; email: string; status: string };
+      }> = Array.isArray(json?.results) ? json.results : [];
+
+      const createdUsers = results
+        .filter((r) => r.action !== "failed" && r.user)
+        .map((r) => r.user!);
+
+      if (createdUsers.length > 0) {
+        setAkunPeserta((prev) => {
+          const next = [...prev];
+          for (const u of createdUsers) {
+            const norm = u.email.trim().toLowerCase();
+            const existingIdx = next.findIndex(
+              (a) =>
+                a._id === u._id || a.email.trim().toLowerCase() === norm,
+            );
+            const record: AkunPeserta = {
+              _id: u._id,
+              name: u.name,
+              email: u.email,
+              status: u.status,
+            };
+            if (existingIdx >= 0) next[existingIdx] = record;
+            else next.push(record);
+          }
+          return next;
+        });
+      }
+
+      const succeededSet = new Set(
+        results
+          .filter((r) => r.action !== "failed")
+          .map((r) => r.email.trim().toLowerCase()),
+      );
+      setEmailChangedTargets((prev) =>
+        prev.filter((item) => !succeededSet.has(item.email.toLowerCase())),
+      );
+
+      showToast.success(
+        json?.message || "Akun peserta berhasil dibuat ulang & email terkirim",
+      );
+    } catch (err) {
+      showToast.error(
+        err instanceof Error ? err.message : "Gagal membuat akun ulang peserta",
+      );
+    } finally {
+      setRecreatingAccounts(false);
+    }
+  };
+
+  const handleSaveEditData = async (alsoRecreate = false) => {
     if (!selected) return;
+
+    const todayIso = getTodayWibIso();
+    const normalizedPayload = editedPeserta.map((p, idx) => {
+      const orig = selected.peserta[idx];
+      return {
+        ...p,
+        tanggalSelesaiMagang: orig?.tanggalSelesaiMagang || p.tanggalSelesaiMagang,
+      };
+    });
+
+    const changedEmailPairs: Array<{
+      nama: string;
+      oldEmail: string;
+      newEmail: string;
+    }> = [];
+
+    for (let idx = 0; idx < normalizedPayload.length; idx++) {
+      const p = normalizedPayload[idx];
+      const orig = selected.peserta[idx];
+      if (!orig) continue;
+      const oldMulai = orig.tanggalMulaiMagang || "";
+      const oldSelesai = orig.tanggalSelesaiMagang || "";
+      const newMulai = p.tanggalMulaiMagang || "";
+
+      const oldEmail = (orig.email || "").trim().toLowerCase();
+      const newEmail = (p.email || "").trim().toLowerCase();
+      if (newEmail && oldEmail !== newEmail) {
+        changedEmailPairs.push({
+          nama: p.nama || orig.nama || `Peserta ${idx + 1}`,
+          oldEmail,
+          newEmail,
+        });
+      }
+
+      if (oldMulai && newMulai !== oldMulai) {
+        const isFinished =
+          (oldSelesai && todayIso > oldSelesai) ||
+          orig.statusMagang === "Selesai Magang" ||
+          orig.statusMagang === "Selesai";
+        if (isFinished) {
+          showToast.error(
+            `Tanggal mulai ${p.nama || "peserta"} tidak bisa diubah karena masa magang sudah selesai.`,
+          );
+          return;
+        }
+        if (newMulai < oldMulai) {
+          showToast.error(
+            `Tanggal mulai ${p.nama || "peserta"} hanya bisa digeser maju (minimal ${oldMulai}).`,
+          );
+          return;
+        }
+        if (oldSelesai && newMulai > oldSelesai) {
+          showToast.error(
+            `Tanggal mulai ${p.nama || "peserta"} tidak boleh melewati tanggal selesai (${oldSelesai}).`,
+          );
+          return;
+        }
+      }
+    }
 
     try {
       setSavingEditData(true);
@@ -825,7 +994,7 @@ export default function ViewPendaftaranSuperadminPage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ peserta: editedPeserta }),
+        body: JSON.stringify({ peserta: normalizedPayload }),
       });
 
       const json = await res.json();
@@ -835,15 +1004,46 @@ export default function ViewPendaftaranSuperadminPage() {
 
       const updatedDoc: Pendaftaran = json?.data || {
         ...selected,
-        peserta: editedPeserta,
+        peserta: normalizedPayload,
       };
 
+      if (changedEmailPairs.length > 0) {
+        setAkunPeserta((prev) =>
+          prev.map((a) => {
+            const match = changedEmailPairs.find(
+              (c) => c.oldEmail === a.email.trim().toLowerCase(),
+            );
+            return match ? { ...a, email: match.newEmail } : a;
+          }),
+        );
+      }
+
       setSelected(updatedDoc);
+      setEditedPeserta(
+        updatedDoc.peserta.map((p) => ({
+          ...p,
+          asal: p.asal ? { ...p.asal } : { jenis: "", nama: "" },
+        })),
+      );
+      setBulkStartDate(updatedDoc.peserta[0]?.tanggalMulaiMagang || "");
       setData((prev) =>
         prev.map((d) => (d._id === updatedDoc._id ? updatedDoc : d)),
       );
       setEditMode(false);
       showToast.success("Data peserta pendaftaran berhasil diperbarui");
+
+      const nextTargets =
+        updatedDoc.status !== "Ditolak"
+          ? changedEmailPairs.map((c) => ({ nama: c.nama, email: c.newEmail }))
+          : [];
+      setEmailChangedTargets(nextTargets);
+
+      if (alsoRecreate && nextTargets.length > 0) {
+        await executeRecreateAccounts(
+          updatedDoc._id,
+          nextTargets.map((t) => t.email),
+        );
+      }
     } catch (err) {
       showToast.error(
         err instanceof Error ? err.message : "Gagal menyimpan perubahan",
@@ -851,6 +1051,56 @@ export default function ViewPendaftaranSuperadminPage() {
     } finally {
       setSavingEditData(false);
     }
+  };
+
+  const handleApplyBulkStartDate = () => {
+    if (!selected) return;
+    if (!bulkStartDate) {
+      showToast.error("Pilih tanggal mulai baru terlebih dahulu.");
+      return;
+    }
+
+    const todayIso = getTodayWibIso();
+    for (let idx = 0; idx < selected.peserta.length; idx++) {
+      const orig = selected.peserta[idx];
+      const oldMulai = orig.tanggalMulaiMagang || "";
+      const oldSelesai = orig.tanggalSelesaiMagang || "";
+      const isFinished =
+        (oldSelesai && todayIso > oldSelesai) ||
+        orig.statusMagang === "Selesai Magang" ||
+        orig.statusMagang === "Selesai";
+
+      if (isFinished) {
+        showToast.error(
+          `Peserta "${orig.nama}" sudah selesai magang sehingga tanggal mulai tidak dapat diubah.`,
+        );
+        return;
+      }
+      if (oldMulai && bulkStartDate < oldMulai) {
+        showToast.error(
+          `Tanggal baru tidak boleh lebih awal dari tanggal mulai "${orig.nama}" (${oldMulai}).`,
+        );
+        return;
+      }
+      if (oldSelesai && bulkStartDate > oldSelesai) {
+        showToast.error(
+          `Tanggal baru tidak boleh melewati tanggal selesai "${orig.nama}" (${oldSelesai}).`,
+        );
+        return;
+      }
+    }
+
+    setEditedPeserta((prev) =>
+      prev.map((item) => ({
+        ...item,
+        tanggalMulaiMagang: bulkStartDate,
+      })),
+    );
+    showToast.success(
+      selected.peserta.length > 1
+        ? `Tanggal mulai semua (${selected.peserta.length}) peserta diterapkan ke ${bulkStartDate}. Klik Simpan Perubahan untuk menyimpan.`
+        : `Tanggal mulai diterapkan ke ${bulkStartDate}. Klik Simpan Perubahan untuk menyimpan.`,
+    );
   };
 
   const updateEditedField = (
@@ -1492,6 +1742,9 @@ export default function ViewPendaftaranSuperadminPage() {
                   onClick={() => {
                     if (editMode) {
                       setEditMode(false);
+                      setBulkStartDate(
+                        selected.peserta[0]?.tanggalMulaiMagang || "",
+                      );
                       setEditedPeserta(
                         selected.peserta.map((p) => ({
                           ...p,
@@ -1501,6 +1754,9 @@ export default function ViewPendaftaranSuperadminPage() {
                         })),
                       );
                     } else {
+                      setBulkStartDate(
+                        selected.peserta[0]?.tanggalMulaiMagang || "",
+                      );
                       setEditMode(true);
                     }
                   }}
@@ -1584,22 +1840,112 @@ export default function ViewPendaftaranSuperadminPage() {
 
               {/* Save Bar if EditMode */}
               {editMode && (
-                <div className="p-4 rounded-2xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs font-semibold text-[#0284c7] dark:text-sky-300">
-                    Mode Edit Data Superadmin aktif — ubah kolom di bawah lalu
-                    simpan perubahan.
-                  </p>
-                  <button
-                    type="button"
-                    disabled={savingEditData}
-                    onClick={handleSaveEditData}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition disabled:opacity-60"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    {savingEditData
-                      ? "Menyimpan..."
-                      : "Simpan Perubahan Data"}
-                  </button>
+                <div className="p-4 rounded-2xl border border-sky-300 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-semibold text-[#0284c7] dark:text-sky-300">
+                        Mode Edit Data Superadmin aktif — ubah kolom di bawah
+                        lalu simpan perubahan.
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        Perubahan periode hanya untuk menggeser maju{" "}
+                        <b>tanggal awal mulai magang</b> (misal tgl 16 menjadi
+                        tgl 18). Tanggal selesai dikunci.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={savingEditData || recreatingAccounts}
+                        onClick={() => handleSaveEditData(false)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition disabled:opacity-60"
+                      >
+                        <Save className="w-3.5 h-3.5" />
+                        {savingEditData
+                          ? "Menyimpan..."
+                          : "Simpan Perubahan Data"}
+                      </button>
+
+                      {selected.status !== "Ditolak" &&
+                        liveChangedEmailTargets.length > 1 && (
+                          <button
+                            type="button"
+                            disabled={savingEditData || recreatingAccounts}
+                            onClick={() => handleSaveEditData(true)}
+                            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition disabled:opacity-60"
+                          >
+                            <RefreshCw
+                              className={`w-3.5 h-3.5 ${
+                                recreatingAccounts ? "animate-spin" : ""
+                              }`}
+                            />
+                            {recreatingAccounts
+                              ? "Membuat Akun Ulang..."
+                              : `Simpan & Buat Akun Ulang (${liveChangedEmailTargets.length} Peserta)`}
+                          </button>
+                        )}
+                    </div>
+                  </div>
+
+                  {(() => {
+                    const todayIso = getTodayWibIso();
+                    const hasFinished = selected.peserta.some(
+                      (ps) =>
+                        (ps.tanggalSelesaiMagang &&
+                          todayIso > ps.tanggalSelesaiMagang) ||
+                        ps.statusMagang === "Selesai Magang" ||
+                        ps.statusMagang === "Selesai",
+                    );
+                    const minStart = selected.peserta
+                      .map((ps) => ps.tanggalMulaiMagang)
+                      .filter(Boolean)
+                      .sort()
+                      .pop();
+                    const maxEnd = selected.peserta
+                      .map((ps) => ps.tanggalSelesaiMagang)
+                      .filter(Boolean)
+                      .sort()[0];
+
+                    return (
+                      <div className="pt-3 border-t border-sky-200/80 dark:border-sky-800/60 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                        <div className="flex-1 min-w-0">
+                          <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                            {selected.peserta.length > 1
+                              ? `Ubah Tanggal Mulai Semua Peserta Kelompok (${selected.peserta.length} Orang)`
+                              : "Geser Tanggal Awal Mulai Magang"}
+                          </label>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="date"
+                              value={bulkStartDate}
+                              min={minStart || undefined}
+                              max={maxEnd || undefined}
+                              disabled={hasFinished}
+                              onChange={(e) => setBulkStartDate(e.target.value)}
+                              className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7] disabled:opacity-60"
+                            />
+                            <button
+                              type="button"
+                              disabled={hasFinished || !bulkStartDate}
+                              onClick={handleApplyBulkStartDate}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white transition disabled:opacity-50"
+                            >
+                              <Calendar className="w-3.5 h-3.5" />
+                              {selected.peserta.length > 1
+                                ? "Terapkan ke Semua Peserta"
+                                : "Terapkan Tanggal"}
+                            </button>
+                          </div>
+                          {hasFinished && (
+                            <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                              Sebagian atau seluruh peserta sudah melewati masa
+                              magang sehingga tanggal mulai tidak dapat digeser.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
 
@@ -1608,6 +1954,56 @@ export default function ViewPendaftaranSuperadminPage() {
                 <h3 className="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Data Peserta ({selected.peserta.length})
                 </h3>
+
+                {!editMode &&
+                  selected.status !== "Ditolak" &&
+                  emailChangedTargets.length > 1 && (
+                    <div className="p-4 rounded-2xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50/80 dark:bg-emerald-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                          {emailChangedTargets.length} Gmail Peserta Baru Saja
+                          Diubah
+                        </p>
+                        <p className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
+                          {emailChangedTargets
+                            .map((t) => `${t.nama} (${t.email})`)
+                            .join(", ")}{" "}
+                          — klik tombol di samping untuk membuat akun ulang dan
+                          mengirim kredensial login ke Gmail baru mereka.
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={recreatingAccounts}
+                          onClick={() =>
+                            executeRecreateAccounts(
+                              selected._id,
+                              emailChangedTargets.map((t) => t.email),
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition disabled:opacity-60"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              recreatingAccounts ? "animate-spin" : ""
+                            }`}
+                          />
+                          {recreatingAccounts
+                            ? "Membuat Akun Ulang..."
+                            : `Buat Akun Ulang Semua (${emailChangedTargets.length} Peserta)`}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={recreatingAccounts}
+                          onClick={() => setEmailChangedTargets([])}
+                          className="px-2.5 py-2 rounded-xl text-xs font-semibold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition"
+                        >
+                          Tutup
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                 <div className="space-y-4">
                   {(editMode ? editedPeserta : selected.peserta).map(
@@ -1634,7 +2030,7 @@ export default function ViewPendaftaranSuperadminPage() {
 
                       return (
                         <div
-                          key={`${p.email}-${idx}`}
+                          key={`${selected._id}-peserta-${idx}`}
                           className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-5 space-y-4"
                         >
                           {/* Peserta Header */}
@@ -1676,10 +2072,39 @@ export default function ViewPendaftaranSuperadminPage() {
                             {!editMode && (
                               <div className="flex flex-wrap items-center gap-2">
                                 {akun ? (
-                                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
-                                    <ShieldCheck className="w-3.5 h-3.5" />
-                                    Akun Terdaftar ({akun.status || "aktif"})
-                                  </span>
+                                  <>
+                                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+                                      <ShieldCheck className="w-3.5 h-3.5" />
+                                      Akun Terdaftar ({akun.status || "aktif"})
+                                    </span>
+                                    {selected.status !== "Ditolak" &&
+                                      emailChangedTargets.some(
+                                        (t) =>
+                                          t.email.toLowerCase() ===
+                                          p.email.trim().toLowerCase(),
+                                      ) && (
+                                        <button
+                                          type="button"
+                                          disabled={recreatingAccounts}
+                                          onClick={() =>
+                                            executeRecreateAccounts(
+                                              selected._id,
+                                              [p.email.trim().toLowerCase()],
+                                            )
+                                          }
+                                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500 hover:bg-amber-600 text-white shadow-xs transition disabled:opacity-60"
+                                        >
+                                          <RefreshCw
+                                            className={`w-3.5 h-3.5 ${
+                                              recreatingAccounts
+                                                ? "animate-spin"
+                                                : ""
+                                            }`}
+                                          />
+                                          Buat Akun Ulang
+                                        </button>
+                                      )}
+                                  </>
                                 ) : (
                                   selected.status !== "Ditolak" && (
                                     <button
@@ -1766,28 +2191,63 @@ export default function ViewPendaftaranSuperadminPage() {
                                   }))
                                 }
                               />
-                              <EditField
-                                label="Tanggal Mulai Magang"
-                                type="date"
-                                value={p.tanggalMulaiMagang || ""}
-                                onChange={(val) =>
-                                  updateEditedField(idx, (prev) => ({
-                                    ...prev,
-                                    tanggalMulaiMagang: val,
-                                  }))
-                                }
-                              />
-                              <EditField
-                                label="Tanggal Selesai Magang"
-                                type="date"
-                                value={p.tanggalSelesaiMagang || ""}
-                                onChange={(val) =>
-                                  updateEditedField(idx, (prev) => ({
-                                    ...prev,
-                                    tanggalSelesaiMagang: val,
-                                  }))
-                                }
-                              />
+                              {(() => {
+                                const origPeserta = selected.peserta[idx];
+                                const todayIso = getTodayWibIso();
+                                const isFinishedPeserta =
+                                  Boolean(
+                                    origPeserta?.tanggalSelesaiMagang &&
+                                      todayIso >
+                                        origPeserta.tanggalSelesaiMagang,
+                                  ) ||
+                                  origPeserta?.statusMagang ===
+                                    "Selesai Magang" ||
+                                  origPeserta?.statusMagang === "Selesai";
+
+                                return (
+                                  <>
+                                    <EditField
+                                      label="Tanggal Mulai Magang (Geser Maju)"
+                                      type="date"
+                                      value={p.tanggalMulaiMagang || ""}
+                                      min={
+                                        origPeserta?.tanggalMulaiMagang ||
+                                        undefined
+                                      }
+                                      max={
+                                        origPeserta?.tanggalSelesaiMagang ||
+                                        undefined
+                                      }
+                                      disabled={isFinishedPeserta}
+                                      helperText={
+                                        isFinishedPeserta
+                                          ? "Masa magang sudah selesai"
+                                          : origPeserta?.tanggalMulaiMagang
+                                            ? `Minimal ${origPeserta.tanggalMulaiMagang}`
+                                            : undefined
+                                      }
+                                      onChange={(val) =>
+                                        updateEditedField(idx, (prev) => ({
+                                          ...prev,
+                                          tanggalMulaiMagang: val,
+                                        }))
+                                      }
+                                    />
+                                    <EditField
+                                      label="Tanggal Selesai Magang (Dikunci)"
+                                      type="date"
+                                      value={
+                                        origPeserta?.tanggalSelesaiMagang ||
+                                        p.tanggalSelesaiMagang ||
+                                        ""
+                                      }
+                                      disabled
+                                      helperText="Hanya tanggal mulai yang dapat diubah"
+                                      onChange={() => {}}
+                                    />
+                                  </>
+                                );
+                              })()}
                               <EditField
                                 label="Tempat Lahir"
                                 value={p.tempatLahir || ""}
@@ -2470,11 +2930,19 @@ function EditField({
   value,
   onChange,
   type = "text",
+  min,
+  max,
+  disabled = false,
+  helperText,
 }: {
   label: string;
   value: string;
   onChange: (value: string) => void;
   type?: "text" | "email" | "date";
+  min?: string;
+  max?: string;
+  disabled?: boolean;
+  helperText?: string;
 }) {
   return (
     <div>
@@ -2484,9 +2952,15 @@ function EditField({
       <input
         type={type}
         value={value}
+        min={min}
+        max={max}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7] disabled:bg-slate-100 dark:disabled:bg-slate-800/70 disabled:text-slate-500 disabled:cursor-not-allowed"
       />
+      {helperText && (
+        <p className="text-[10px] text-slate-400 mt-1">{helperText}</p>
+      )}
     </div>
   );
 }
