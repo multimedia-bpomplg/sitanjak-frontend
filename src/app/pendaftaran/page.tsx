@@ -49,6 +49,22 @@ const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const waRegex = /^08[0-9]{8,11}$/;
 const GMAIL_DOMAIN = "@gmail.com";
 
+const normalizeEmail = (email?: string) => (email || "").trim().toLowerCase();
+const normalizePhone = (wa?: string) => {
+  const digits = (wa || "").replace(/\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("62")) return `0${digits.slice(2)}`;
+  return digits;
+};
+
+type ContactConflictItem = {
+  index: number;
+  field: "email" | "wa";
+  reason: "duplicate_in_group" | "already_registered";
+  conflictWithIndex?: number;
+  message: string;
+};
+
 // ==================== POSISI MAGANG YANG BARU ====================
 const POSISI_MAGANG = [
   "Fungsi Penindakan",
@@ -297,6 +313,10 @@ function PendaftaranForm() {
 
   const [loading, setLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, boolean>>({});
+  const [dbContactErrors, setDbContactErrors] = useState<
+    Record<string, string>
+  >({});
+  const [checkingContacts, setCheckingContacts] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
@@ -400,6 +420,123 @@ function PendaftaranForm() {
     [slotChecks],
   );
 
+  /* ================== VALIDASI DUPLIKAT KONTAK KELOMPOK (REAL-TIME) ================== */
+  const duplicateContactErrors = useMemo(() => {
+    const dupErrors: Record<string, string> = {};
+    if (peserta.length <= 1) return dupErrors;
+
+    const emailGroups = new Map<string, number[]>();
+    const waGroups = new Map<string, number[]>();
+
+    peserta.forEach((p, i) => {
+      const normEmail = normalizeEmail(p.email);
+      if (normEmail && emailRegex.test(normEmail)) {
+        const list = emailGroups.get(normEmail) || [];
+        list.push(i);
+        emailGroups.set(normEmail, list);
+      }
+
+      const normWa = normalizePhone(p.wa);
+      if (normWa.length >= 8) {
+        const list = waGroups.get(normWa) || [];
+        list.push(i);
+        waGroups.set(normWa, list);
+      }
+    });
+
+    emailGroups.forEach((indices) => {
+      if (indices.length > 1) {
+        indices.forEach((idx) => {
+          const others = indices
+            .filter((other) => other !== idx)
+            .map((other) => `Peserta ${other + 1}`)
+            .join(", ");
+          dupErrors[`email-${idx}`] = `Email tidak boleh sama dengan ${others}`;
+        });
+      }
+    });
+
+    waGroups.forEach((indices) => {
+      if (indices.length > 1) {
+        indices.forEach((idx) => {
+          const others = indices
+            .filter((other) => other !== idx)
+            .map((other) => `Peserta ${other + 1}`)
+            .join(", ");
+          dupErrors[`wa-${idx}`] =
+            `Nomor WhatsApp tidak boleh sama dengan ${others}`;
+        });
+      }
+    });
+
+    return dupErrors;
+  }, [peserta]);
+
+  const contactSignature = useMemo(
+    () =>
+      JSON.stringify(
+        peserta.map((p) => ({
+          email: emailRegex.test(p.email) ? normalizeEmail(p.email) : "",
+          wa: waRegex.test(p.wa) ? normalizePhone(p.wa) : "",
+        })),
+      ),
+    [peserta],
+  );
+
+  /* ================== CEK KONTAK TERDAFTAR DI DATABASE (DEBOUNCED) ================== */
+  useEffect(() => {
+    const payload: Array<{ email: string; wa: string }> =
+      JSON.parse(contactSignature);
+    const hasAnyValidContact = payload.some((item) => item.email || item.wa);
+
+    if (!hasAnyValidContact) {
+      setDbContactErrors({});
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/pendaftaran/cek-kontak`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ peserta: payload }),
+            signal: controller.signal,
+          },
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        const nextDbErrors: Record<string, string> = {};
+        if (Array.isArray(data?.conflicts)) {
+          (data.conflicts as ContactConflictItem[]).forEach((c) => {
+            if (c.reason === "already_registered") {
+              nextDbErrors[`${c.field}-${c.index}`] = c.message;
+            }
+          });
+        }
+        setDbContactErrors(nextDbErrors);
+      } catch (err: unknown) {
+        if ((err as { name?: string })?.name !== "AbortError") {
+          // Abaikan error jaringan saat pengecekan latar belakang; backend tetap memvalidasi saat submit
+        }
+      }
+    }, 500);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [contactSignature]);
+
+  const hasContactConflict = useMemo(
+    () =>
+      Object.keys(duplicateContactErrors).length > 0 ||
+      Object.keys(dbContactErrors).length > 0,
+    [duplicateContactErrors, dbContactErrors],
+  );
+
   /* ================== UPDATE DATA ================== */
   const update = async (
     i: number,
@@ -490,6 +627,17 @@ function PendaftaranForm() {
         (_, i) => prev[i] ?? { kota: [], kecamatan: [], kelurahan: [] },
       ),
     );
+
+    setDbContactErrors((prev) => {
+      const next: Record<string, string> = {};
+      Object.entries(prev).forEach(([k, v]) => {
+        const idx = Number(k.split("-").pop());
+        if (!Number.isNaN(idx) && idx < n) {
+          next[k] = v;
+        }
+      });
+      return next;
+    });
   };
 
   const isCapitalizeEachWord = (text: string) => {
@@ -621,6 +769,51 @@ function PendaftaranForm() {
       }
     });
 
+    // Validasi duplikat email & nomor WhatsApp antar anggota kelompok
+    const seenEmail = new Map<string, number>();
+    const seenWa = new Map<string, number>();
+    peserta.forEach((p, i) => {
+      const normEmail = normalizeEmail(p.email);
+      if (normEmail && emailRegex.test(normEmail)) {
+        const prevIdx = seenEmail.get(normEmail);
+        if (prevIdx !== undefined) {
+          newErrors[`email-${i}`] = true;
+          toast.error(
+            `Email Peserta ${i + 1} tidak boleh sama dengan Peserta ${prevIdx + 1}`,
+          );
+          hasSpecificError = true;
+        } else {
+          seenEmail.set(normEmail, i);
+        }
+      }
+
+      const normWa = normalizePhone(p.wa);
+      if (normWa && waRegex.test(p.wa)) {
+        const prevIdx = seenWa.get(normWa);
+        if (prevIdx !== undefined) {
+          newErrors[`wa-${i}`] = true;
+          toast.error(
+            `Nomor WhatsApp Peserta ${i + 1} tidak boleh sama dengan Peserta ${prevIdx + 1}`,
+          );
+          hasSpecificError = true;
+        } else {
+          seenWa.set(normWa, i);
+        }
+      }
+
+      if (!newErrors[`email-${i}`] && dbContactErrors[`email-${i}`]) {
+        newErrors[`email-${i}`] = true;
+        toast.error(dbContactErrors[`email-${i}`]);
+        hasSpecificError = true;
+      }
+
+      if (!newErrors[`wa-${i}`] && dbContactErrors[`wa-${i}`]) {
+        newErrors[`wa-${i}`] = true;
+        toast.error(dbContactErrors[`wa-${i}`]);
+        hasSpecificError = true;
+      }
+    });
+
     if (!surat) newErrors["surat"] = true;
 
     setErrors(newErrors);
@@ -642,9 +835,55 @@ function PendaftaranForm() {
   };
 
   /* ================== SUBMIT ================== */
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!validateForm()) return;
+
+    // Pastikan pengecekan terbaru terhadap database sebelum membuka modal konfirmasi
+    setCheckingContacts(true);
+    try {
+      const payload = peserta.map((p) => ({
+        email: normalizeEmail(p.email),
+        wa: normalizePhone(p.wa),
+      }));
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/pendaftaran/cek-kontak`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ peserta: payload }),
+        },
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.conflicts) && data.conflicts.length > 0) {
+          const conflicts = data.conflicts as ContactConflictItem[];
+          const nextDbErrors: Record<string, string> = {};
+          const nextFieldErrors: Record<string, boolean> = {};
+          conflicts.forEach((c) => {
+            const key = `${c.field}-${c.index}`;
+            nextFieldErrors[key] = true;
+            if (c.reason === "already_registered") {
+              nextDbErrors[key] = c.message;
+            }
+          });
+          setDbContactErrors(nextDbErrors);
+          setErrors((prev) => ({ ...prev, ...nextFieldErrors }));
+          toast.error(conflicts[0].message);
+
+          const firstKey = `${conflicts[0].field}-${conflicts[0].index}`;
+          const el = document.querySelector(`[name="${firstKey}"]`);
+          if (el instanceof HTMLElement) el.focus();
+          return;
+        }
+        setDbContactErrors({});
+      }
+    } catch {
+      // Lanjutkan ke konfirmasi; backend createPendaftaran tetap melakukan validasi akhir
+    } finally {
+      setCheckingContacts(false);
+    }
+
     setShowConfirm(true);
   };
 
@@ -697,7 +936,25 @@ function PendaftaranForm() {
         setKategori("sendiri");
         setSurat(null);
         setErrors({});
+        setDbContactErrors({});
       } else {
+        if (Array.isArray(resJson?.conflicts) && resJson.conflicts.length > 0) {
+          const conflicts = resJson.conflicts as ContactConflictItem[];
+          const nextDbErrors: Record<string, string> = {};
+          const nextFieldErrors: Record<string, boolean> = {};
+          conflicts.forEach((c) => {
+            const key = `${c.field}-${c.index}`;
+            nextFieldErrors[key] = true;
+            if (c.reason === "already_registered") {
+              nextDbErrors[key] = c.message;
+            }
+          });
+          setDbContactErrors((prev) => ({ ...prev, ...nextDbErrors }));
+          setErrors((prev) => ({ ...prev, ...nextFieldErrors }));
+          const firstKey = `${conflicts[0].field}-${conflicts[0].index}`;
+          const el = document.querySelector(`[name="${firstKey}"]`);
+          if (el instanceof HTMLElement) el.focus();
+        }
         toast.update(toastId, {
           render: resJson?.message || "Gagal mengirim pendaftaran",
           type: "error",
@@ -2200,7 +2457,11 @@ function PendaftaranForm() {
                       </label>
                       <div
                         className={`form-field ${
-                          errors[`email-${i}`] ? "form-error" : ""
+                          errors[`email-${i}`] ||
+                          duplicateContactErrors[`email-${i}`] ||
+                          dbContactErrors[`email-${i}`]
+                            ? "form-error"
+                            : ""
                         }`}
                       >
                         <HiMail className="form-icon" />
@@ -2229,13 +2490,27 @@ function PendaftaranForm() {
                               ...prev,
                               [`email-${i}`]: false,
                             }));
+                            setDbContactErrors((prev) => {
+                              if (!prev[`email-${i}`]) return prev;
+                              const next = { ...prev };
+                              delete next[`email-${i}`];
+                              return next;
+                            });
                           }}
                         />
                         <span className="shrink-0 rounded-lg bg-slate-100 border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600 select-none">
                           @gmail.com
                         </span>
                       </div>
-                      {errors[`email-${i}`] ? (
+                      {duplicateContactErrors[`email-${i}`] ? (
+                        <p className="text-xs text-rose-500 mt-1 font-medium">
+                          {duplicateContactErrors[`email-${i}`]}
+                        </p>
+                      ) : dbContactErrors[`email-${i}`] ? (
+                        <p className="text-xs text-rose-500 mt-1 font-medium">
+                          {dbContactErrors[`email-${i}`]}
+                        </p>
+                      ) : errors[`email-${i}`] ? (
                         <p className="text-xs text-rose-500 mt-1">
                           Format email tidak valid atau belum diisi
                         </p>
@@ -2262,11 +2537,16 @@ function PendaftaranForm() {
                       </label>
                       <div
                         className={`form-field ${
-                          errors[`wa-${i}`] ? "form-error" : ""
+                          errors[`wa-${i}`] ||
+                          duplicateContactErrors[`wa-${i}`] ||
+                          dbContactErrors[`wa-${i}`]
+                            ? "form-error"
+                            : ""
                         }`}
                       >
                         <HiPhone className="form-icon" />
                         <input
+                          name={`wa-${i}`}
                           type="tel"
                           value={peserta[i].wa}
                           placeholder="Contoh: 081234567890"
@@ -2276,10 +2556,24 @@ function PendaftaranForm() {
                               ...prev,
                               [`wa-${i}`]: false,
                             }));
+                            setDbContactErrors((prev) => {
+                              if (!prev[`wa-${i}`]) return prev;
+                              const next = { ...prev };
+                              delete next[`wa-${i}`];
+                              return next;
+                            });
                           }}
                         />
                       </div>
-                      {errors[`wa-${i}`] ? (
+                      {duplicateContactErrors[`wa-${i}`] ? (
+                        <p className="text-xs text-rose-500 mt-1 font-medium">
+                          {duplicateContactErrors[`wa-${i}`]}
+                        </p>
+                      ) : dbContactErrors[`wa-${i}`] ? (
+                        <p className="text-xs text-rose-500 mt-1 font-medium">
+                          {dbContactErrors[`wa-${i}`]}
+                        </p>
+                      ) : errors[`wa-${i}`] ? (
                         <p className="text-xs text-rose-500 mt-1">
                           Nomor WA harus valid & diawali dengan 08
                         </p>
@@ -2410,13 +2704,17 @@ function PendaftaranForm() {
             <div className="pt-1 sm:pt-2">
               <button
                 type="submit"
-                disabled={loading || slotPenuh}
+                disabled={loading || slotPenuh || checkingContacts}
                 className="w-full py-3.5 sm:py-4 px-4 sm:px-6 rounded-xl text-white font-bold text-sm sm:text-lg bg-[#0088FF] hover:bg-[#0073E6] shadow-lg shadow-blue-500/25 transition-all duration-200 hover:-translate-y-0.5 active:translate-y-0 disabled:opacity-50 disabled:pointer-events-none flex items-center justify-center gap-2 sm:gap-3 cursor-pointer"
               >
-                {loading ? (
+                {loading || checkingContacts ? (
                   <>
                     <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    <span>Sedang Mengirim Pendaftaran...</span>
+                    <span>
+                      {checkingContacts
+                        ? "Memeriksa Data Kontak..."
+                        : "Sedang Mengirim Pendaftaran..."}
+                    </span>
                   </>
                 ) : (
                   <>
@@ -2425,6 +2723,12 @@ function PendaftaranForm() {
                   </>
                 )}
               </button>
+
+              {hasContactConflict && (
+                <div className="mt-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm text-center font-medium">
+                  Terdapat alamat email atau nomor WhatsApp yang sama antar anggota kelompok atau sudah terdaftar di sistem. Mohon periksa kembali kolom kontak yang ditandai merah di atas.
+                </div>
+              )}
 
               {slotPenuh && (
                 <div className="mt-3 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm text-center font-medium">
