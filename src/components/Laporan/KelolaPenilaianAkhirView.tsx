@@ -1069,24 +1069,24 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
       ) : (
         <div className="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="min-w-225 w-full text-sm">
+            <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  <th className="w-[5%] py-3.5 px-4 text-center">No</th>
-                  <th className="w-[23%] py-3.5 px-4 text-left">Peserta</th>
-                  <th className="w-[19%] py-3.5 px-4 text-left">
+                  <th className="py-3.5 px-3.5 text-center w-12">No</th>
+                  <th className="py-3.5 px-3.5 text-left">Peserta</th>
+                  <th className="py-3.5 px-3.5 text-left">
                     {isAdminScope ? "Unit Kerja & Mentor" : "Unit Kerja"}
                   </th>
-                  <th className="w-[16%] py-3.5 px-4 text-left whitespace-nowrap">
+                  <th className="py-3.5 px-3.5 text-left whitespace-nowrap">
                     Periode Magang
                   </th>
-                  <th className="w-[12%] py-3.5 px-4 text-center whitespace-nowrap">
+                  <th className="py-3.5 px-3.5 text-center whitespace-nowrap">
                     Ref. Absensi
                   </th>
-                  <th className="w-[13%] py-3.5 px-4 text-center whitespace-nowrap">
+                  <th className="py-3.5 px-3.5 text-center whitespace-nowrap">
                     Nilai Rata-Rata
                   </th>
-                  <th className="w-[12%] py-3.5 px-4 text-center whitespace-nowrap">
+                  <th className="py-3.5 px-3.5 text-center whitespace-nowrap">
                     Aksi
                   </th>
                 </tr>
@@ -1113,18 +1113,18 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                           : "opacity-85"
                       }`}
                     >
-                      <td className="py-3.5 px-4 text-center font-medium text-slate-500 dark:text-slate-400">
+                      <td className="py-3.5 px-3.5 text-center font-medium text-slate-500 dark:text-slate-400">
                         {rowNumber}
                       </td>
 
-                      <td className="py-3.5 px-4 text-left">
+                      <td className="py-3.5 px-3.5 text-left">
                         <div className="flex items-center gap-3">
                           <div className="w-9 h-9 rounded-full bg-sky-100 text-[#0284c7] dark:bg-sky-950 dark:text-sky-300 flex items-center justify-center text-xs font-bold shrink-0">
                             {getInitials(p.nama)}
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-semibold text-slate-900 dark:text-white truncate">
+                              <p className="font-semibold text-slate-900 dark:text-white truncate max-w-[200px]">
                                 {p.nama}
                               </p>
                               {isPkpaPeserta(p) && (
@@ -1138,20 +1138,24 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                                 </span>
                               )}
                             </div>
-                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                            <p className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[230px]">
                               {p.asal?.nama || p.email}
-                              {p.jurusan && p.jurusan !== "-" ? ` • ${p.jurusan}` : ""}
                             </p>
+                            {p.jurusan && p.jurusan !== "-" && (
+                              <p className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-[230px]">
+                                {p.jurusan}
+                              </p>
+                            )}
                           </div>
                         </div>
                       </td>
 
-                      <td className="py-3.5 px-4 text-left">
-                        <p className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                      <td className="py-3.5 px-3.5 text-left">
+                        <p className="font-medium text-slate-800 dark:text-slate-200 truncate max-w-[210px]">
                           {p.posisi}
                         </p>
                         {isAdminScope && (
-                          <p className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 truncate max-w-full">
+                          <p className="inline-flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400 truncate max-w-[210px]">
                             <UserCheck className="w-3 h-3 text-[#0284c7] shrink-0" />
                             <span className="truncate">
                               {p.mentorName && p.mentorName !== "-"
@@ -1162,19 +1166,21 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-left text-xs whitespace-nowrap">
+                      <td className="py-3.5 px-3.5 text-left text-xs whitespace-nowrap">
                         {p.tanggalMulaiMagang || p.tanggalSelesaiMagang ? (
-                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
-                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0" />
-                            {formatDateShort(p.tanggalMulaiMagang)} –{" "}
-                            {formatDateShort(p.tanggalSelesaiMagang)}
-                          </span>
+                          <div className="inline-flex items-start gap-1.5 font-medium text-slate-700 dark:text-slate-200 leading-snug">
+                            <Calendar className="w-3.5 h-3.5 text-[#0284c7] shrink-0 mt-0.5" />
+                            <div>
+                              <p>{formatDateShort(p.tanggalMulaiMagang)} –</p>
+                              <p>{formatDateShort(p.tanggalSelesaiMagang)}</p>
+                            </div>
+                          </div>
                         ) : (
                           <span className="text-slate-400">-</span>
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
                         {p.absensiRef &&
                         ((p.absensiRef.totalHariKerja ?? 0) > 0 ||
                           p.absensiRef.totalHari > 0) ? (
@@ -1195,14 +1201,14 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                         )}
                       </td>
 
-                      <td className="py-3.5 px-4 text-center">
+                      <td className="py-3.5 px-3.5 text-center whitespace-nowrap">
                         {pen ? (
                           <div className="inline-flex flex-col items-center gap-1">
                             <span className="text-sm font-extrabold text-slate-900 dark:text-white tabular-nums">
                               {pen.nilaiRataRata}
                             </span>
                             <span
-                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${getPredikatBadgeStyle(
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${getPredikatBadgeStyle(
                                 pen.keteranganRataRata,
                               )}`}
                             >
@@ -1210,15 +1216,15 @@ export default function KelolaPenilaianAkhirView({ role }: Props) {
                             </span>
                           </div>
                         ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
-                            <Clock className="w-3 h-3" />
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800">
+                            <Clock className="w-3 h-3 shrink-0" />
                             Belum Dinilai
                           </span>
                         )}
                       </td>
 
                       <td
-                        className="py-3.5 px-4 text-center whitespace-nowrap"
+                        className="py-3.5 px-3.5 text-center whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {isAdminScope ? (

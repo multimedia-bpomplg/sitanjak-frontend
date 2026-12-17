@@ -9,16 +9,15 @@ import {
   CheckCircle2,
   Eye,
   GraduationCap,
-  KeyRound,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   UserCheck,
   Users,
   X,
   XCircle,
 } from "lucide-react";
+import CreatePesertaDirectModal from "@/components/ManajemenAkun/CreatePesertaDirectModal";
 import PaginationFooter from "@/components/dashboard/PaginationFooter";
 import { TablePageSkeleton } from "@/components/dashboard/skeletons";
 import { showToast } from "@/components/ui/toastDashboard";
@@ -32,14 +31,19 @@ type PesertaAkun = {
   _id: string;
   name: string;
   email: string;
+  wa?: string;
   nim?: string;
   nisn?: string;
   jenjangPendidikan?: string;
   status: "Aktif" | "Nonaktif";
   periode: string;
+  tanggalMulaiMagang?: string;
+  tanggalSelesaiMagang?: string;
+  asal?: { jenis?: string; nama?: string } | null;
   jurusan?: string;
   posisi?: string;
   subPosisi?: string;
+  mentorName?: string;
   statusMagang?: string;
 };
 
@@ -58,21 +62,32 @@ const DEFAULT_FORMASI_OPTIONS = [
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 const ITEMS_PER_PAGE = 10;
 
-function generateStrongPassword(length = 10): string {
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnopqrstuvwxyz";
-  const digits = "23456789";
-  const all = upper + lower + digits;
+function formatDateShortId(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const trimmed = dateStr.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  const dt = m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    : new Date(trimmed);
+  if (Number.isNaN(dt.getTime())) return trimmed;
+  return dt.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
-  let pwd =
-    upper[Math.floor(Math.random() * upper.length)] +
-    lower[Math.floor(Math.random() * lower.length)] +
-    digits[Math.floor(Math.random() * digits.length)];
-
-  while (pwd.length < length) {
-    pwd += all[Math.floor(Math.random() * all.length)];
-  }
-  return pwd;
+function formatPeriodeRange(
+  mulai?: string,
+  selesai?: string,
+  fallbackPeriode?: string,
+): string {
+  const s = formatDateShortId(mulai);
+  const e = formatDateShortId(selesai);
+  if (s && e) return `${s} – ${e}`;
+  if (s) return s;
+  if (e) return e;
+  return fallbackPeriode || "-";
 }
 
 function getInitials(name = "P"): string {
@@ -106,13 +121,8 @@ export default function BuatAkunPesertaAdminPage() {
 
   /* ---------- Create Modal State ---------- */
   const [openCreate, setOpenCreate] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [returnToUrl, setReturnToUrl] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  const [prefill, setPrefill] = useState({ name: "", email: "" });
 
   /* ---------- Detail & Confirm Status Toggle ---------- */
   const [selected, setSelected] = useState<PesertaAkun | null>(null);
@@ -145,26 +155,42 @@ export default function BuatAkunPesertaAdminPage() {
           _id: string;
           name: string;
           email: string;
+          wa?: string;
+          nim?: string;
+          nisn?: string;
+          jenjangPendidikan?: string;
           status?: "Aktif" | "Nonaktif";
           periode?: string;
+          tanggalMulaiMagang?: string;
+          tanggalSelesaiMagang?: string;
+          asal?: { jenis?: string; nama?: string } | null;
           jurusan?: string;
           posisi?: string;
           subPosisi?: string;
+          mentorName?: string;
           statusMagang?: string;
           createdAt?: string;
         }) => ({
           _id: item._id,
           name: item.name,
           email: item.email,
+          wa: item.wa || "",
+          nim: item.nim || "",
+          nisn: item.nisn || "",
+          jenjangPendidikan: item.jenjangPendidikan || "",
           status: item.status === "Nonaktif" ? "Nonaktif" : "Aktif",
           periode:
             item.periode ||
             (item.createdAt
               ? new Date(item.createdAt).getFullYear().toString()
               : "-"),
+          tanggalMulaiMagang: item.tanggalMulaiMagang || "",
+          tanggalSelesaiMagang: item.tanggalSelesaiMagang || "",
+          asal: item.asal || null,
           jurusan: item.jurusan || "-",
           posisi: item.posisi || "",
           subPosisi: item.subPosisi || "",
+          mentorName: item.mentorName || "",
           statusMagang: item.statusMagang || "-",
         }),
       );
@@ -205,11 +231,7 @@ export default function BuatAkunPesertaAdminPage() {
     if (returnTo) setReturnToUrl(returnTo);
 
     if (email && name) {
-      setForm({
-        name,
-        email,
-        password: generateStrongPassword(10),
-      });
+      setPrefill({ name, email });
       setOpenCreate(true);
     }
   }, []);
@@ -220,12 +242,12 @@ export default function BuatAkunPesertaAdminPage() {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (confirmToggle) setConfirmToggle(null);
-      else if (openCreate && !creating) setOpenCreate(false);
+      else if (openCreate) setOpenCreate(false);
       else if (selected) setSelected(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmToggle, openCreate, creating, selected]);
+  }, [confirmToggle, openCreate, selected]);
 
   /* ================= STATS & FILTERING ================= */
 
@@ -297,55 +319,15 @@ export default function BuatAkunPesertaAdminPage() {
   /* ================= ACTIONS ================= */
 
   const handleOpenCreate = () => {
-    setForm({
-      name: "",
-      email: "",
-      password: generateStrongPassword(10),
-    });
+    setPrefill({ name: "", email: "" });
     setOpenCreate(true);
   };
 
-  const handleCreate = async () => {
-    if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
-      showToast.error("Nama, email, dan password wajib diisi");
-      return;
-    }
-
-    try {
-      setCreating(true);
-      const res = await fetch(`${API_BASE}/admin/buat-peserta`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          email: form.email.trim().toLowerCase(),
-          password: form.password.trim(),
-        }),
-      });
-
-      const result = await res.json();
-      if (!res.ok) {
-        throw new Error(result?.message || "Gagal membuat akun peserta");
-      }
-
-      showToast.success("Akun peserta berhasil dibuat & email terkirim");
-      setOpenCreate(false);
-      setForm({ name: "", email: "", password: "" });
-
-      if (returnToUrl) {
-        router.push(returnToUrl);
-      } else {
-        await fetchPeserta(true);
-      }
-    } catch (err) {
-      showToast.error(
-        err instanceof Error ? err.message : "Gagal membuat akun peserta",
-      );
-    } finally {
-      setCreating(false);
+  const handleCreatedSuccess = async () => {
+    if (returnToUrl) {
+      router.push(returnToUrl);
+    } else {
+      await fetchPeserta(true);
     }
   };
 
@@ -687,7 +669,13 @@ export default function BuatAkunPesertaAdminPage() {
                           )}
                           <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
                             <Calendar className="w-3 h-3 shrink-0" />
-                            <span>Periode {p.periode}</span>
+                            <span>
+                              {formatPeriodeRange(
+                                p.tanggalMulaiMagang,
+                                p.tanggalSelesaiMagang,
+                                p.periode,
+                              )}
+                            </span>
                           </p>
                         </div>
                       </td>
@@ -733,104 +721,16 @@ export default function BuatAkunPesertaAdminPage() {
         />
       </div>
 
-      {/* ================= MODAL CREATE PESERTA ================= */}
-      {openCreate && (
-        <div
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !creating) setOpenCreate(false);
-          }}
-        >
-          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div className="bg-linear-to-r from-[#0284c7] to-blue-700 px-5 py-4 text-white flex items-center justify-between">
-              <h3 className="text-base font-bold">Buat Akun Peserta Baru</h3>
-              <button
-                type="button"
-                disabled={creating}
-                onClick={() => setOpenCreate(false)}
-                className="p-1.5 rounded-lg bg-white/15 hover:bg-white/25"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-5 space-y-4 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Nama Lengkap Peserta
-                </label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Nama peserta"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Email Peserta
-                </label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="email@peserta.com"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                />
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5 text-[#0284c7]" />
-                    Password Awal
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm({ ...form, password: generateStrongPassword(10) })
-                    }
-                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0284c7] hover:underline"
-                  >
-                    <Sparkles className="w-3 h-3" />
-                    Generate Acak
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  value={form.password}
-                  onChange={(e) =>
-                    setForm({ ...form, password: e.target.value })
-                  }
-                  placeholder="Minimal 8 karakter (huruf & angka)"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={() => setOpenCreate(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  disabled={creating}
-                  onClick={handleCreate}
-                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#0284c7] hover:bg-sky-700 text-white shadow-xs transition disabled:opacity-60"
-                >
-                  {creating ? "Menyimpan..." : "Buat Akun Peserta"}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ================= MODAL CREATE PESERTA LANGSUNG ================= */}
+      <CreatePesertaDirectModal
+        open={openCreate}
+        apiEndpoint={`${API_BASE}/admin/buat-peserta`}
+        mentorApiEndpoint={`${API_BASE}/admin/mentor`}
+        initialName={prefill.name}
+        initialEmail={prefill.email}
+        onClose={() => setOpenCreate(false)}
+        onSuccess={handleCreatedSuccess}
+      />
 
       {/* ================= MODAL DETAIL AKUN ================= */}
       {selected && (
@@ -877,9 +777,14 @@ export default function BuatAkunPesertaAdminPage() {
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
-                <p className="text-xs text-slate-400">Jurusan & Periode</p>
+                <p className="text-xs text-slate-400">Jurusan &amp; Periode Magang</p>
                 <p className="font-semibold text-slate-800 dark:text-slate-100">
-                  {selected.jurusan || "-"} • Periode {selected.periode}
+                  {selected.jurusan || "-"} •{" "}
+                  {formatPeriodeRange(
+                    selected.tanggalMulaiMagang,
+                    selected.tanggalSelesaiMagang,
+                    selected.periode,
+                  )}
                 </p>
               </div>
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800 flex items-center justify-between">

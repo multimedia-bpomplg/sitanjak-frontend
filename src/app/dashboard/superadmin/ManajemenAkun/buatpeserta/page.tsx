@@ -9,16 +9,16 @@ import {
   CheckCircle2,
   Eye,
   GraduationCap,
-  KeyRound,
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
+  Trash2,
   UserCheck,
   Users,
   X,
   XCircle,
 } from "lucide-react";
+import CreatePesertaDirectModal from "@/components/ManajemenAkun/CreatePesertaDirectModal";
 import PaginationFooter from "@/components/dashboard/PaginationFooter";
 import { TablePageSkeleton } from "@/components/dashboard/skeletons";
 import { showToast } from "@/components/ui/toastDashboard";
@@ -32,14 +32,19 @@ type PesertaAkun = {
   _id: string;
   name: string;
   email: string;
+  wa?: string;
   nim?: string;
   nisn?: string;
   jenjangPendidikan?: string;
   status: "Aktif" | "Nonaktif";
   periode: string;
+  tanggalMulaiMagang?: string;
+  tanggalSelesaiMagang?: string;
+  asal?: { jenis?: string; nama?: string } | null;
   jurusan?: string;
   posisi?: string;
   subPosisi?: string;
+  mentorName?: string;
   statusMagang?: string;
 };
 
@@ -58,21 +63,32 @@ const DEFAULT_FORMASI_OPTIONS = [
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 const ITEMS_PER_PAGE = 10;
 
-function generateStrongPassword(length = 10): string {
-  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
-  const lower = "abcdefghijkmnopqrstuvwxyz";
-  const digits = "23456789";
-  const all = upper + lower + digits;
+function formatDateShortId(dateStr?: string | null): string {
+  if (!dateStr) return "";
+  const trimmed = dateStr.trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
+  const dt = m
+    ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+    : new Date(trimmed);
+  if (Number.isNaN(dt.getTime())) return trimmed;
+  return dt.toLocaleDateString("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
 
-  let pwd =
-    upper[Math.floor(Math.random() * upper.length)] +
-    lower[Math.floor(Math.random() * lower.length)] +
-    digits[Math.floor(Math.random() * digits.length)];
-
-  while (pwd.length < length) {
-    pwd += all[Math.floor(Math.random() * all.length)];
-  }
-  return pwd;
+function formatPeriodeRange(
+  mulai?: string,
+  selesai?: string,
+  fallbackPeriode?: string,
+): string {
+  const s = formatDateShortId(mulai);
+  const e = formatDateShortId(selesai);
+  if (s && e) return `${s} – ${e}`;
+  if (s) return s;
+  if (e) return e;
+  return fallbackPeriode || "-";
 }
 
 function getInitials(name = "P"): string {
@@ -106,21 +122,18 @@ export default function BuatAkunPesertaSuperadminPage() {
 
   /* ---------- Create Modal State ---------- */
   const [openCreate, setOpenCreate] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [returnToUrl, setReturnToUrl] = useState<string | null>(null);
-  const [form, setForm] = useState({
-    name: "",
-    email: "",
-    password: "",
-  });
+  const [prefill, setPrefill] = useState({ name: "", email: "" });
 
-  /* ---------- Detail & Confirm Status Toggle ---------- */
+  /* ---------- Detail, Confirm Status Toggle & Delete ---------- */
   const [selected, setSelected] = useState<PesertaAkun | null>(null);
   const [confirmToggle, setConfirmToggle] = useState<{
     peserta: PesertaAkun;
     targetStatus: "Aktif" | "Nonaktif";
   } | null>(null);
   const [toggling, setToggling] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState<PesertaAkun | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   /* ================= FETCH ================= */
 
@@ -145,26 +158,42 @@ export default function BuatAkunPesertaSuperadminPage() {
           _id: string;
           name: string;
           email: string;
+          wa?: string;
+          nim?: string;
+          nisn?: string;
+          jenjangPendidikan?: string;
           status?: "Aktif" | "Nonaktif";
           periode?: string;
+          tanggalMulaiMagang?: string;
+          tanggalSelesaiMagang?: string;
+          asal?: { jenis?: string; nama?: string } | null;
           jurusan?: string;
           posisi?: string;
           subPosisi?: string;
+          mentorName?: string;
           statusMagang?: string;
           createdAt?: string;
         }) => ({
           _id: item._id,
           name: item.name,
           email: item.email,
+          wa: item.wa || "",
+          nim: item.nim || "",
+          nisn: item.nisn || "",
+          jenjangPendidikan: item.jenjangPendidikan || "",
           status: item.status === "Nonaktif" ? "Nonaktif" : "Aktif",
           periode:
             item.periode ||
             (item.createdAt
               ? new Date(item.createdAt).getFullYear().toString()
               : "-"),
+          tanggalMulaiMagang: item.tanggalMulaiMagang || "",
+          tanggalSelesaiMagang: item.tanggalSelesaiMagang || "",
+          asal: item.asal || null,
           jurusan: item.jurusan || "-",
           posisi: item.posisi || "",
           subPosisi: item.subPosisi || "",
+          mentorName: item.mentorName || "",
           statusMagang: item.statusMagang || "-",
         }),
       );
@@ -205,11 +234,7 @@ export default function BuatAkunPesertaSuperadminPage() {
     if (returnTo) setReturnToUrl(returnTo);
 
     if (email && name) {
-      setForm({
-        name,
-        email,
-        password: generateStrongPassword(10),
-      });
+      setPrefill({ name, email });
       setOpenCreate(true);
     }
   }, []);
@@ -219,13 +244,14 @@ export default function BuatAkunPesertaSuperadminPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (confirmToggle && !toggling) setConfirmToggle(null);
-      else if (openCreate && !creating) setOpenCreate(false);
+      if (confirmDelete && !deleting) setConfirmDelete(null);
+      else if (confirmToggle && !toggling) setConfirmToggle(null);
+      else if (openCreate) setOpenCreate(false);
       else if (selected) setSelected(null);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [confirmToggle, toggling, openCreate, creating, selected]);
+  }, [confirmDelete, deleting, confirmToggle, toggling, openCreate, selected]);
 
   /* ================= STATS & FILTERING ================= */
 
@@ -297,55 +323,49 @@ export default function BuatAkunPesertaSuperadminPage() {
   /* ================= ACTIONS ================= */
 
   const handleOpenCreate = () => {
-    setForm({
-      name: "",
-      email: "",
-      password: generateStrongPassword(10),
-    });
+    setPrefill({ name: "", email: "" });
     setOpenCreate(true);
   };
 
-  const handleCreate = async () => {
-    if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
-      showToast.error("Nama, email, dan password wajib diisi");
-      return;
+  const handleCreatedSuccess = async () => {
+    if (returnToUrl) {
+      router.push(returnToUrl);
+    } else {
+      await fetchPeserta(true);
     }
+  };
 
+  const executeDeletePeserta = async () => {
+    if (!confirmDelete) return;
+    const target = confirmDelete;
+    const toastId = showToast.loading("Menghapus akun & data peserta...");
     try {
-      setCreating(true);
-      const res = await fetch(`${API_BASE}/superadmin/buat-peserta`, {
-        method: "POST",
+      setDeleting(true);
+      const res = await fetch(`${API_BASE}/superadmin/peserta/${target._id}`, {
+        method: "DELETE",
         headers: {
-          "Content-Type": "application/json",
           Authorization: `Bearer ${localStorage.getItem("token")}`,
         },
-        body: JSON.stringify({
-          name: form.name.trim(),
-          email: form.email.trim().toLowerCase(),
-          password: form.password.trim(),
-        }),
       });
-
-      const result = await res.json();
+      const result = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(result?.message || "Gagal membuat akun peserta");
+        throw new Error(result?.message || "Gagal menghapus akun peserta");
       }
 
-      showToast.success("Akun peserta berhasil dibuat & email terkirim");
-      setOpenCreate(false);
-      setForm({ name: "", email: "", password: "" });
-
-      if (returnToUrl) {
-        router.push(returnToUrl);
-      } else {
-        await fetchPeserta(true);
-      }
+      setData((prev) => prev.filter((p) => p._id !== target._id));
+      if (selected?._id === target._id) setSelected(null);
+      setConfirmDelete(null);
+      showToast.updateSuccess(
+        toastId,
+        result?.message || "Akun peserta berhasil dihapus",
+      );
     } catch (err) {
-      showToast.error(
-        err instanceof Error ? err.message : "Gagal membuat akun peserta",
+      showToast.updateError(
+        toastId,
+        err instanceof Error ? err.message : "Gagal menghapus akun peserta",
       );
     } finally {
-      setCreating(false);
+      setDeleting(false);
     }
   };
 
@@ -595,9 +615,15 @@ export default function BuatAkunPesertaSuperadminPage() {
                 <th className="py-3.5 px-4 text-center w-12">No</th>
                 <th className="py-3.5 px-4">Peserta</th>
                 <th className="py-3.5 px-4">Email</th>
-                <th className="py-3.5 px-4 text-center">Periode</th>
-                <th className="py-3.5 px-4 text-center">Status Akun</th>
-                <th className="py-3.5 px-4 text-center">Aksi</th>
+                <th className="py-3.5 px-4 text-center whitespace-nowrap">
+                  Periode Magang
+                </th>
+                <th className="py-3.5 px-4 text-center whitespace-nowrap">
+                  Status Akun
+                </th>
+                <th className="py-3.5 px-4 text-center whitespace-nowrap">
+                  Aksi
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -682,16 +708,20 @@ export default function BuatAkunPesertaSuperadminPage() {
                       {item.email}
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
-                        <Calendar className="w-3 h-3" />
-                        {item.periode}
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
+                        <Calendar className="w-3 h-3 shrink-0" />
+                        {formatPeriodeRange(
+                          item.tanggalMulaiMagang,
+                          item.tanggalSelesaiMagang,
+                          item.periode,
+                        )}
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
                           item.status === "Aktif"
                             ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
                             : "bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800"
@@ -708,15 +738,26 @@ export default function BuatAkunPesertaSuperadminPage() {
                       </span>
                     </td>
 
-                    <td className="py-3.5 px-4 text-center">
-                      <button
-                        type="button"
-                        onClick={() => setSelected(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 dark:text-sky-300 dark:border-sky-800 transition cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Detail
-                      </button>
+                    <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => setSelected(item)}
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-[#0284c7] border border-sky-200 dark:bg-sky-950/50 dark:hover:bg-sky-900/60 dark:text-sky-300 dark:border-sky-800 transition cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          Detail
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDelete(item)}
+                          title="Hapus akun & data peserta"
+                          className="inline-flex items-center gap-1 h-8 px-2.5 rounded-lg text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:hover:bg-rose-900/60 dark:text-rose-300 dark:border-rose-800 transition cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          Hapus
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -734,118 +775,16 @@ export default function BuatAkunPesertaSuperadminPage() {
         />
       </div>
 
-      {/* ================= MODAL BUAT AKUN PESERTA ================= */}
-      {openCreate && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs"
-          onClick={() => !creating && setOpenCreate(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-6 py-4 bg-linear-to-r from-[#0284c7] via-sky-600 to-blue-700 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <UserCheck className="w-5 h-5" />
-                <div>
-                  <h2 className="text-base font-extrabold">
-                    Buat Akun Peserta
-                  </h2>
-                  <p className="text-xs text-sky-100">
-                    Kredensial login akan dikirimkan otomatis via email
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                disabled={creating}
-                onClick={() => setOpenCreate(false)}
-                className="p-1.5 rounded-lg hover:bg-white/15 transition disabled:opacity-50"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Nama Lengkap Peserta
-                </label>
-                <input
-                  type="text"
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="Contoh: Siti Rahmawati"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Email Peserta
-                </label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  placeholder="peserta@kampus.ac.id"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">
-                  Password Akun
-                </label>
-                <div className="flex gap-2">
-                  <div className="relative flex-1">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={form.password}
-                      onChange={(e) =>
-                        setForm({ ...form, password: e.target.value })
-                      }
-                      placeholder="Password"
-                      className="w-full pl-10 pr-3 py-2.5 rounded-xl text-sm font-mono bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm({ ...form, password: generateStrongPassword(10) })
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold bg-sky-50 hover:bg-sky-100 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:hover:bg-sky-900/60 dark:text-sky-300 dark:border-sky-800 transition cursor-pointer shrink-0"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    Generate
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/50 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2.5">
-              <button
-                type="button"
-                disabled={creating}
-                onClick={() => setOpenCreate(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 transition disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                disabled={creating}
-                onClick={handleCreate}
-                className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white bg-linear-to-r from-[#0284c7] to-blue-700 hover:from-[#0369a1] hover:to-blue-800 shadow-sm transition cursor-pointer disabled:opacity-50"
-              >
-                <CheckCircle2 className="w-4 h-4" />
-                {creating ? "Menyimpan..." : "Buat Akun"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* ================= MODAL DAFTAR & BUAT AKUN PESERTA LANGSUNG ================= */}
+      <CreatePesertaDirectModal
+        open={openCreate}
+        apiEndpoint={`${API_BASE}/superadmin/buat-peserta`}
+        mentorApiEndpoint={`${API_BASE}/superadmin/mentor`}
+        initialName={prefill.name}
+        initialEmail={prefill.email}
+        onClose={() => setOpenCreate(false)}
+        onSuccess={handleCreatedSuccess}
+      />
 
       {/* ================= MODAL DETAIL PESERTA ================= */}
       {selected && (
@@ -879,12 +818,46 @@ export default function BuatAkunPesertaSuperadminPage() {
             <div className="p-6 space-y-3">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
                 <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Periode Terdaftar
+                  Periode Magang
                 </p>
                 <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">
-                  {selected.periode}
+                  {formatPeriodeRange(
+                    selected.tanggalMulaiMagang,
+                    selected.tanggalSelesaiMagang,
+                    selected.periode,
+                  )}
                 </p>
               </div>
+
+              {(selected.asal?.nama || selected.posisi) && (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Instansi &amp; Penempatan
+                  </p>
+                  {selected.asal?.nama && (
+                    <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                      {selected.asal.nama}
+                      {selected.asal.jenis ? ` (${selected.asal.jenis})` : ""}
+                    </p>
+                  )}
+                  {selected.posisi && (
+                    <p className="text-xs font-medium text-[#0284c7] dark:text-sky-400">
+                      {formatPosisiLabel(selected.posisi, selected.subPosisi)}
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {selected.mentorName && (
+                <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                    Mentor Pembimbing
+                  </p>
+                  <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 mt-1">
+                    {selected.mentorName}
+                  </p>
+                </div>
+              )}
 
               {(selected.nim || selected.nisn) && (
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-800">
@@ -973,6 +946,58 @@ export default function BuatAkunPesertaSuperadminPage() {
                   Aktifkan Akun
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= CONFIRM DELETE PESERTA ================= */}
+      {confirmDelete && (
+        <div
+          className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-slate-900/70 backdrop-blur-xs"
+          onClick={() => !deleting && setConfirmDelete(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-6 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="p-2.5 rounded-xl shrink-0 bg-rose-100 dark:bg-rose-950/60 text-rose-600">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900 dark:text-white">
+                  Hapus Akun &amp; Data Peserta?
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
+                  Anda yakin ingin menghapus akun{" "}
+                  <strong className="text-slate-800 dark:text-slate-200">
+                    {confirmDelete.name}
+                  </strong>{" "}
+                  ({confirmDelete.email})? Akun login, data pendaftaran terkait,
+                  serta riwayat absensi, logbook, dan berkas peserta akan
+                  dihapus permanen.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(null)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={executeDeletePeserta}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 transition cursor-pointer disabled:opacity-50"
+              >
+                {deleting ? "Menghapus..." : "Ya, Hapus Permanen"}
+              </button>
             </div>
           </div>
         </div>

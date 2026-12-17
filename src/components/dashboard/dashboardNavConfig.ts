@@ -119,14 +119,14 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
                 icon: GraduationCap,
               },
               {
-                title: "Penilaian Akhir",
-                href: "/dashboard/superadmin/ViewPenilaianAkhir",
-                icon: Award,
-              },
-              {
                 title: "Evaluasi & Pernyataan",
                 href: "/dashboard/superadmin/ViewEvaluasi",
                 icon: FileSignature,
+              },
+              {
+                title: "Penilaian Akhir",
+                href: "/dashboard/superadmin/ViewPenilaianAkhir",
+                icon: Award,
               },
               {
                 title: "Feedback & Ulasan",
@@ -328,14 +328,14 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
                 icon: GraduationCap,
               },
               {
-                title: "Penilaian Akhir",
-                href: "/dashboard/admin/ViewPenilaianAkhir",
-                icon: Award,
-              },
-              {
                 title: "Evaluasi & Pernyataan",
                 href: "/dashboard/admin/ViewEvaluasi",
                 icon: FileSignature,
+              },
+              {
+                title: "Penilaian Akhir",
+                href: "/dashboard/admin/ViewPenilaianAkhir",
+                icon: Award,
               },
               {
                 title: "Feedback & Ulasan",
@@ -465,14 +465,14 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
             icon: GraduationCap,
           },
           {
-            title: "Penilaian Akhir",
-            href: "/dashboard/admin-unit/ViewPenilaianAkhir",
-            icon: Award,
-          },
-          {
             title: "Evaluasi & Pernyataan",
             href: "/dashboard/admin-unit/ViewEvaluasi",
             icon: FileSignature,
+          },
+          {
+            title: "Penilaian Akhir",
+            href: "/dashboard/admin-unit/ViewPenilaianAkhir",
+            icon: Award,
           },
           {
             title: "Feedback & Ulasan",
@@ -551,14 +551,14 @@ export const ROLE_NAVIGATION_CONFIG: Record<RoleType, RoleConfig> = {
             icon: GraduationCap,
           },
           {
-            title: "Penilaian Akhir",
-            href: "/dashboard/mentor/ViewPenilaianAkhir",
-            icon: Award,
-          },
-          {
             title: "Evaluasi & Pernyataan",
             href: "/dashboard/mentor/ViewEvaluasi",
             icon: FileSignature,
+          },
+          {
+            title: "Penilaian Akhir",
+            href: "/dashboard/mentor/ViewPenilaianAkhir",
+            icon: Award,
           },
           {
             title: "Feedback Mahasiswa",
