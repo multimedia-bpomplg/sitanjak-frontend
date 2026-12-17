@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ToastContainer } from "react-toastify";
 import { ConfirmProvider } from "@/components/ui/ConfirmProvider";
@@ -9,6 +9,7 @@ import DashboardHeader from "./DashboardHeader";
 import { RoleType } from "./dashboardNavConfig";
 import {
   clearAuthSession,
+  getJwtRemainingSeconds,
   hasBrowserCookie,
   isJwtExpired,
   parseJwtPayload,
@@ -40,14 +41,46 @@ export default function DashboardLayoutWrapper({
   const [user, setUser] = useState<LoggedUser | null>(null);
 
   const router = useRouter();
+  const expiryTimerRef = useRef<number | null>(null);
 
-  const handleSignOut = () => {
+  const clearExpiryTimer = useCallback(() => {
+    if (expiryTimerRef.current !== null) {
+      window.clearTimeout(expiryTimerRef.current);
+      expiryTimerRef.current = null;
+    }
+  }, []);
+
+  const handleSignOut = useCallback(() => {
+    clearExpiryTimer();
     clearAuthSession();
     router.replace("/auth/login");
-  };
+  }, [clearExpiryTimer, router]);
 
   useEffect(() => {
     setMounted(true);
+    let cancelled = false;
+
+    const scheduleExpiryLogout = (token: string) => {
+      clearExpiryTimer();
+      const remainingSeconds = getJwtRemainingSeconds(token);
+      if (remainingSeconds <= 0) {
+        if (!cancelled) handleSignOut();
+        return;
+      }
+      const delayMs = Math.min(remainingSeconds * 1000, 2147483647);
+      expiryTimerRef.current = window.setTimeout(() => {
+        if (!cancelled) handleSignOut();
+      }, delayMs);
+    };
+
+    const verifyActiveTokenOrLogout = () => {
+      const token = localStorage.getItem("token");
+      if (!token || isJwtExpired(token)) {
+        if (!cancelled) handleSignOut();
+        return false;
+      }
+      return true;
+    };
 
     const applySessionFromStorage = () => {
       const token = localStorage.getItem("token");
@@ -67,6 +100,8 @@ export default function DashboardLayoutWrapper({
       if (!hasBrowserCookie("token")) {
         persistAuthCookies(token, userRoles);
       }
+
+      scheduleExpiryLogout(token);
 
       setUser({
         name: payload.name || payload.nama || "Pengguna",
@@ -90,12 +125,22 @@ export default function DashboardLayoutWrapper({
         },
       })
         .then(async (res) => {
+          if (cancelled) return;
+          if (res.status === 401 || res.status === 403) {
+            handleSignOut();
+            return;
+          }
           if (!res.ok) return;
           const json = await res.json();
           if (json?.token && Array.isArray(json?.roles)) {
+            if (isJwtExpired(json.token)) {
+              handleSignOut();
+              return;
+            }
             localStorage.setItem("token", json.token);
             localStorage.setItem("roles", JSON.stringify(json.roles));
             persistAuthCookies(json.token, json.roles);
+            scheduleExpiryLogout(json.token);
             setUser({
               name: json.user?.name || "Pengguna",
               email: json.user?.email || "-",
@@ -113,9 +158,26 @@ export default function DashboardLayoutWrapper({
     const onSessionUpdated = () => {
       applySessionFromStorage();
     };
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "hidden") return;
+      verifyActiveTokenOrLogout();
+    };
+
+    const intervalId = window.setInterval(verifyActiveTokenOrLogout, 30000);
     window.addEventListener("auth-session-updated", onSessionUpdated);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    window.addEventListener("storage", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+
     return () => {
+      cancelled = true;
+      clearExpiryTimer();
+      window.clearInterval(intervalId);
       window.removeEventListener("auth-session-updated", onSessionUpdated);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      window.removeEventListener("storage", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
