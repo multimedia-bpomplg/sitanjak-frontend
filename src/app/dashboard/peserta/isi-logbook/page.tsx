@@ -465,11 +465,20 @@ export default function IsiLogbookPage() {
   };
 
   const getImageUrl = (url: string) => {
+    if (!url) return "";
     if (url.startsWith("http://") || url.startsWith("https://")) return url;
-    const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-    const cleanBase = baseUrl.replace(/\/api$/, "");
-    const cleanUrl = url.startsWith("/") ? url : `/${url}`;
-    return `${cleanBase}${cleanUrl}`;
+    const rawBase = (
+      process.env.NEXT_PUBLIC_API_URL ||
+      (typeof window !== "undefined"
+        ? `${window.location.origin}/api`
+        : "http://localhost:5000/api")
+    ).replace(/\/+$/, "");
+    const apiBase = rawBase.endsWith("/api") ? rawBase : `${rawBase}/api`;
+    const normalizedPath = url.replace(/^\/+/, "");
+    if (normalizedPath.startsWith("api/uploads/")) {
+      return `${apiBase.replace(/\/api$/, "")}/${normalizedPath}`;
+    }
+    return `${apiBase}/${normalizedPath}`;
   };
 
   // Symbol renderer for calendar cell & legend

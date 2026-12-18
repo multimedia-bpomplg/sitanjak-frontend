@@ -46,16 +46,157 @@ type Props = {
 const MIN_TEXT_LENGTH = 150;
 const MIN_IZIN_TEXT_LENGTH = 50;
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
+const MAX_RAW_IMAGE_SIZE = 20 * 1024 * 1024;
+const TARGET_IMAGE_BYTES = 350 * 1024;
+const MAX_IMAGE_DIMENSION_PX = 1600;
 const MAX_FILES = 3;
 const MAX_PDF_SIZE = 5 * 1024 * 1024;
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error("Gagal mengompresi foto"));
+      },
+      mimeType,
+      quality,
+    );
+  });
+}
+
+function loadImageForCompression(file: File): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new window.Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Gagal membaca file gambar dari perangkat"));
+    };
+    img.src = objectUrl;
+  });
+}
+
+/**
+ * Mengompresi foto dokumentasi logbook secara otomatis di browser agar ringan
+ * dikirim lewat jaringan seluler serta selalu berada di bawah batas 2 MB.
+ */
+async function compressLogbookImageFile(sourceFile: File): Promise<File> {
+  const img = await loadImageForCompression(sourceFile);
+  const srcW = img.naturalWidth || img.width || 1280;
+  const srcH = img.naturalHeight || img.height || 960;
+
+  if (
+    sourceFile.size <= TARGET_IMAGE_BYTES &&
+    srcW <= MAX_IMAGE_DIMENSION_PX &&
+    srcH <= MAX_IMAGE_DIMENSION_PX
+  ) {
+    return sourceFile;
+  }
+
+  let targetW = srcW;
+  let targetH = srcH;
+  if (targetW > MAX_IMAGE_DIMENSION_PX || targetH > MAX_IMAGE_DIMENSION_PX) {
+    const ratio = Math.min(
+      MAX_IMAGE_DIMENSION_PX / targetW,
+      MAX_IMAGE_DIMENSION_PX / targetH,
+    );
+    targetW = Math.max(320, Math.round(targetW * ratio));
+    targetH = Math.max(240, Math.round(targetH * ratio));
+  }
+
+  let canvas = document.createElement("canvas");
+  canvas.width = targetW;
+  canvas.height = targetH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return sourceFile;
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+  const testWebp = await canvasToBlob(canvas, "image/webp", 0.8);
+  const outputMime =
+    testWebp.type === "image/webp" ? "image/webp" : "image/jpeg";
+  const outputExt = outputMime === "image/webp" ? ".webp" : ".jpg";
+  const qualities = [0.82, 0.72, 0.62, 0.52, 0.42];
+  let bestBlob: Blob = testWebp;
+
+  for (let pass = 0; pass < 3; pass++) {
+    for (const q of qualities) {
+      const blob = await canvasToBlob(canvas, outputMime, q);
+      bestBlob = blob;
+      if (blob.size <= TARGET_IMAGE_BYTES) {
+        const baseName =
+          sourceFile.name.replace(/\.[^/.]+$/, "").trim() || "logbook";
+        return new File([blob], `${baseName}${outputExt}`, {
+          type: outputMime,
+          lastModified: Date.now(),
+        });
+      }
+    }
+    const nextW = Math.max(480, Math.round(canvas.width * 0.75));
+    const nextH = Math.max(360, Math.round(canvas.height * 0.75));
+    const nextCanvas = document.createElement("canvas");
+    nextCanvas.width = nextW;
+    nextCanvas.height = nextH;
+    const nextCtx = nextCanvas.getContext("2d");
+    if (!nextCtx) break;
+    nextCtx.imageSmoothingEnabled = true;
+    nextCtx.imageSmoothingQuality = "high";
+    nextCtx.drawImage(canvas, 0, 0, nextW, nextH);
+    canvas = nextCanvas;
+  }
+
+  if (bestBlob.size >= sourceFile.size && sourceFile.size <= MAX_FILE_SIZE) {
+    return sourceFile;
+  }
+
+  const baseName = sourceFile.name.replace(/\.[^/.]+$/, "").trim() || "logbook";
+  return new File([bestBlob], `${baseName}${outputExt}`, {
+    type: outputMime,
+    lastModified: Date.now(),
+  });
+}
+
+function formatSubmitErrorMessage(err: unknown): string {
+  const rawMessage = err instanceof Error ? err.message : String(err || "");
+  const lower = rawMessage.toLowerCase();
+  if (
+    err instanceof TypeError ||
+    lower.includes("failed to fetch") ||
+    lower.includes("networkerror") ||
+    lower.includes("network request failed") ||
+    lower.includes("load failed")
+  ) {
+    return "Koneksi ke server terputus / ukuran file terlalu besar untuk jaringan saat ini. Pastikan internet stabil lalu coba kirim ulang.";
+  }
+  return rawMessage || "Terjadi kesalahan saat menyimpan";
+}
 
 function getAssetUrl(url: string) {
   if (!url) return "";
   if (url.startsWith("http://") || url.startsWith("https://")) return url;
-  const baseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-  const cleanBase = baseUrl.replace(/\/api$/, "");
-  const cleanUrl = url.startsWith("/") ? url : `/${url}`;
-  return `${cleanBase}${cleanUrl}`;
+  const rawBase = (
+    process.env.NEXT_PUBLIC_API_URL ||
+    (typeof window !== "undefined"
+      ? `${window.location.origin}/api`
+      : "http://localhost:5000/api")
+  ).replace(/\/+$/, "");
+  const apiBase = rawBase.endsWith("/api") ? rawBase : `${rawBase}/api`;
+  const normalizedPath = url.replace(/^\/+/, "");
+  if (normalizedPath.startsWith("api/uploads/")) {
+    return `${apiBase.replace(/\/api$/, "")}/${normalizedPath}`;
+  }
+  return `${apiBase}/${normalizedPath}`;
 }
 
 export default function InlineLogbookForm({
@@ -83,6 +224,7 @@ export default function InlineLogbookForm({
   const [existingPdf] = useState<string | undefined>(initialData?.pdfFile);
   const [agree, setAgree] = useState(false);
   const [errorFile, setErrorFile] = useState("");
+  const [compressingPhotos, setCompressingPhotos] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
 
@@ -117,7 +259,7 @@ export default function InlineLogbookForm({
     };
   }, [filePreviews]);
 
-  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const selectedFiles = Array.from(e.target.files || []);
     if (selectedFiles.length === 0) return;
 
@@ -133,15 +275,39 @@ export default function InlineLogbookForm({
         e.target.value = "";
         return;
       }
-      if (file.size > MAX_FILE_SIZE) {
-        setErrorFile("Ukuran maksimal 2 MB per foto");
+      if (file.size > MAX_RAW_IMAGE_SIZE) {
+        setErrorFile("Ukuran file gambar terlalu besar (maksimal 20 MB)");
         e.target.value = "";
         return;
       }
     }
 
-    setErrorFile("");
-    setFiles(selectedFiles);
+    try {
+      setCompressingPhotos(true);
+      setErrorFile("");
+      const compressedList: File[] = [];
+      for (const file of selectedFiles) {
+        const compressed = await compressLogbookImageFile(file);
+        if (compressed.size > MAX_FILE_SIZE) {
+          setErrorFile(
+            `Foto "${file.name}" masih melebihi 2 MB setelah dikompresi`,
+          );
+          e.target.value = "";
+          return;
+        }
+        compressedList.push(compressed);
+      }
+
+      setFiles(compressedList);
+      e.target.value = "";
+    } catch (err) {
+      setErrorFile(
+        err instanceof Error ? err.message : "Gagal memproses foto yang dipilih",
+      );
+      e.target.value = "";
+    } finally {
+      setCompressingPhotos(false);
+    }
   };
 
   const handlePdfChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -182,7 +348,7 @@ export default function InlineLogbookForm({
   }, [isEdit, agree, status, judul, pengalaman, kendala, keterangan]);
 
   const submitLogbook = async () => {
-    if (submitting || !isFormValid) return;
+    if (submitting || compressingPhotos || !isFormValid) return;
 
     setSubmitting(true);
     setShowConfirm(false);
@@ -201,6 +367,10 @@ export default function InlineLogbookForm({
       formData.append("pengalaman", pengalaman);
       formData.append("kendala", kendala);
       formData.append("keterangan", keterangan);
+
+      if (isEdit) {
+        formData.append("existingFiles", JSON.stringify(existingFiles));
+      }
 
       files.forEach((f) => formData.append("files", f));
       if (pdfFile) {
@@ -232,10 +402,7 @@ export default function InlineLogbookForm({
       );
       onSuccess();
     } catch (err: any) {
-      showToast.updateError(
-        toastId,
-        err?.message || "Terjadi kesalahan saat menyimpan",
-      );
+      showToast.updateError(toastId, formatSubmitErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
@@ -437,12 +604,17 @@ export default function InlineLogbookForm({
 
               <button
                 type="button"
+                disabled={compressingPhotos}
                 onClick={() => photoInputRef.current?.click()}
-                className="w-full py-2 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#1D64F2] text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#1D64F2] flex items-center justify-center gap-1.5 transition"
+                className="w-full py-2 px-3 rounded-lg border border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:border-[#1D64F2] text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-[#1D64F2] flex items-center justify-center gap-1.5 transition disabled:opacity-60"
               >
                 <UploadCloud className="w-3.5 h-3.5" />
                 <span>
-                  {files.length > 0 ? "Ganti Foto" : "Pilih Foto Kegiatan"}
+                  {compressingPhotos
+                    ? "Mengompresi foto..."
+                    : files.length > 0
+                      ? "Ganti Foto"
+                      : "Pilih Foto Kegiatan"}
                 </span>
               </button>
 
@@ -688,7 +860,7 @@ export default function InlineLogbookForm({
 
         <button
           type="button"
-          disabled={!isFormValid || submitting}
+          disabled={!isFormValid || submitting || compressingPhotos}
           onClick={() => {
             if (isEdit) {
               submitLogbook();
