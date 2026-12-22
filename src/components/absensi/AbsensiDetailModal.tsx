@@ -128,7 +128,11 @@ export default function AbsensiDetailModal({
   const hasCheckOut = Boolean(item.checkOut);
   const isIzin = item.attendanceMode === "izin";
   const isWfh = item.attendanceMode === "wfh";
-  const canCorrect = role === "mentor" && !isIzin && (hasCheckIn || hasCheckOut);
+  const canCorrect =
+    role === "mentor" &&
+    !isIzin &&
+    !item.isFirstDayAmnesty &&
+    (hasCheckIn || hasCheckOut);
 
   const handleSubmitKoreksi = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -362,6 +366,12 @@ export default function AbsensiDetailModal({
                 >
                   Nilai Harian: {item.dailyScore}%
                 </span>
+                {item.isFirstDayAmnesty && (
+                  <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    Pemutihan Hari Pertama
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {formatDateID(item.date)} • {item.posisi} • {item.institusi} • Pembimbing:{" "}

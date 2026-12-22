@@ -1175,7 +1175,18 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                           </div>
                         </td>
 
-                        {row.attendanceMode === "tidak_absen" ? (
+                        {row.attendanceMode === "pemutihan_hari_pertama" ? (
+                          <td colSpan={2} className="py-3.5 px-4 max-w-[320px]">
+                            <div className="rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/60 px-3 py-2 space-y-0.5">
+                              <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 block">
+                                Pemutihan Hari Pertama Magang (100%)
+                              </span>
+                              <p className="text-[11px] text-emerald-600/90 dark:text-emerald-400">
+                                Hari kerja pertama otomatis dinilai 100% sebagai masa adaptasi peserta.
+                              </p>
+                            </div>
+                          </td>
+                        ) : row.attendanceMode === "tidak_absen" ? (
                           <td colSpan={2} className="py-3.5 px-4 max-w-[300px]">
                             <div className="rounded-xl bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-800/60 px-3 py-2 space-y-0.5">
                               <span className="text-[11px] font-bold text-rose-700 dark:text-rose-300 block">
@@ -1267,7 +1278,12 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                         )}
 
                         <td className="py-3.5 px-4 whitespace-nowrap">
-                          {row.attendanceMode === "tidak_absen" ? (
+                          {row.attendanceMode === "pemutihan_hari_pertama" ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 text-[11px] font-semibold">
+                              <ShieldCheck className="w-3 h-3" />
+                              Hari Pertama
+                            </span>
+                          ) : row.attendanceMode === "tidak_absen" ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 text-[11px] font-semibold">
                               Tidak Absen
                             </span>
@@ -1302,6 +1318,12 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                             >
                               {row.dailyScore}%
                             </span>
+                            {row.isFirstDayAmnesty && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                                <ShieldCheck className="w-3 h-3" />
+                                Pemutihan Hari 1
+                              </span>
+                            )}
                             {row.koreksiNote && (
                               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
                                 <ShieldCheck className="w-3 h-3" />
@@ -1312,7 +1334,11 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                         </td>
 
                         <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                          {row.attendanceMode === "tidak_absen" || row.isVirtualMissed ? (
+                          {row.attendanceMode === "pemutihan_hari_pertama" ? (
+                            <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              Otomatis 100%
+                            </span>
+                          ) : row.attendanceMode === "tidak_absen" || row.isVirtualMissed ? (
                             <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-medium text-slate-500 dark:text-slate-400">
                               Tanpa Record
                             </span>
@@ -1395,12 +1421,16 @@ export default function KelolaAbsensiView({ role }: KelolaAbsensiViewProps) {
                             {r.totalHari} hari
                           </span>
                           {((r.praFiturCount ?? 0) > 0 ||
+                            (r.firstDayAmnestyCount ?? 0) > 0 ||
                             (r.wfhCount ?? 0) > 0 ||
                             (r.izinCount ?? 0) > 0) && (
                             <span className="text-[10px] text-slate-500 dark:text-slate-400">
                               {[
                                 (r.praFiturCount ?? 0) > 0
                                   ? `${r.praFiturCount} pra-fitur`
+                                  : "",
+                                (r.firstDayAmnestyCount ?? 0) > 0
+                                  ? `${r.firstDayAmnestyCount} hari pertama (100%)`
                                   : "",
                                 (r.wfhCount ?? 0) > 0 ? `${r.wfhCount} WFH` : "",
                                 (r.izinCount ?? 0) > 0 ? `${r.izinCount} Izin` : "",

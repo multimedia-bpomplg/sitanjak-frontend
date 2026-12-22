@@ -4,7 +4,12 @@ export type ManageRole =
   | "admin_unit"
   | "admin_pengujian"
   | "superadmin";
-export type AttendanceMode = "masuk" | "wfh" | "izin" | "tidak_absen";
+export type AttendanceMode =
+  | "masuk"
+  | "wfh"
+  | "izin"
+  | "tidak_absen"
+  | "pemutihan_hari_pertama";
 
 export interface AbsensiLocation {
   lat: number;
@@ -45,6 +50,7 @@ export interface ManageAbsensiItem {
   mentorName: string;
   attendanceMode: AttendanceMode;
   isVirtualMissed?: boolean;
+  isFirstDayAmnesty?: boolean;
   izinNote?: string;
   izinSubmittedWIB?: string;
   checkIn: AbsensiEntry | null;
@@ -78,6 +84,7 @@ export interface ManageRekapPesertaItem {
   statusMagang: string;
   totalHari: number;
   praFiturCount?: number;
+  firstDayAmnestyCount?: number;
   wfhCount: number;
   izinCount: number;
   tidakAbsen: number;

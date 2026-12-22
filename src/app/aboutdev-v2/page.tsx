@@ -37,12 +37,12 @@ const TEAM_MEMBERS: DeveloperProfile[] = [
       },
       {
         label: "LinkedIn Riski Abdoli",
-        href: "https://www.instagram.com/riskiabdoli/",
+        href: "https://www.linkedin.com/in/riskiabdoli/",
         icon: "/images/assets-new/sosial-media/linkedin.png",
       },
       {
         label: "Instagram Riski Abdoli",
-        href: "https://www.linkedin.com/in/riski-abdoli/",
+        href: "https://www.instagram.com/riskiabdoli/",
         icon: "/images/assets-new/sosial-media/instagram.png",
       },
     ],

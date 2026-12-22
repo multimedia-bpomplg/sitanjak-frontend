@@ -125,7 +125,7 @@ function formatDateId(dateStr?: string | null): string {
 }
 
 function getBadgeStyle(mode: string): string {
-  if (mode === "izin") {
+  if (mode === "izin" || mode === "pemutihan_hari_pertama") {
     return "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800";
   }
   if (mode === "masuk" || mode === "wfh") {

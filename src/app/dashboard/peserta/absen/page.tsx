@@ -326,6 +326,7 @@ export default function AbsenPesertaPage() {
     checkInLimitTime: string;
     reason: string;
   } | null>(null);
+  const [isFirstWorkday, setIsFirstWorkday] = useState(false);
 
   // Attendance mode & Izin state
   const [selectedMode, setSelectedMode] = useState<AttendanceMode>("masuk");
@@ -529,6 +530,7 @@ export default function AbsenPesertaPage() {
         } else {
           setTodayTolerance(null);
         }
+        setIsFirstWorkday(Boolean(absenJson?.isFirstWorkday));
         if (absenJson?.absensi) {
           setRecord(absenJson.absensi);
           if (
@@ -1596,6 +1598,16 @@ export default function AbsenPesertaPage() {
                       <Home className="w-4 h-4 sm:w-5 sm:h-5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
                       <span>
                         <b>Mode WFH Aktif:</b> Hari ini Anda tercatat bekerja dari rumah (WFH). Tetap lakukan foto wajah dan kunci lokasi saat Check-In maupun Check-Out.
+                      </span>
+                    </div>
+                  )}
+
+                  {/* INFO BANNER PEMUTIHAN HARI PERTAMA MAGANG */}
+                  {isFirstWorkday && (
+                    <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-200/90 dark:border-emerald-800/70 p-3.5 text-sm text-emerald-900 dark:text-emerald-200 flex items-start gap-2.5">
+                      <CheckCircle2 className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                      <span>
+                        <b>Pemutihan Hari Pertama Magang (100%):</b> Nilai kehadiran pada hari kerja pertama magang Anda otomatis dinilai <b>100%</b> sebagai masa adaptasi. Silakan tetap lakukan Check-In, isi logbook, dan Check-Out sebagai pencatatan kehadiran hari ini.
                       </span>
                     </div>
                   )}

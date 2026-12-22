@@ -337,7 +337,31 @@ export default function RiwayatPendaftaran() {
 
           {/* ================= RESULT DATA ================= */}
           {result && (
-            <div className="bg-white border border-slate-200/80 rounded-3xl shadow-sm p-6 sm:p-10 space-y-8 animate-fadeIn">
+            <>
+              {/* CARD INFORMASI CEK EMAIL INBOX / SPAM */}
+              <div className="mb-6 rounded-3xl border border-amber-200 bg-amber-50 p-5 sm:p-6 shadow-xs flex items-start gap-3.5 animate-fadeIn">
+                <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 mt-0.5">
+                  <HiMail className="text-xl" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-extrabold text-[#0B1B3D]">
+                    Wajib Cek Email (Inbox atau Folder Spam)
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                    Peserta{" "}
+                    <span className="font-bold text-slate-900">
+                      wajib mengecek email terdaftar di bagian Inbox maupun folder Spam/Junk
+                    </span>{" "}
+                    untuk mendapatkan informasi lebih lanjut, file panduan magang, serta{" "}
+                    <span className="font-semibold text-[#0B1B3D]">
+                      detail akun (email &amp; password)
+                    </span>{" "}
+                    yang sudah terdaftar setelah permohonan Anda diterima.
+                  </p>
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200/80 rounded-3xl shadow-sm p-6 sm:p-10 space-y-8 animate-fadeIn">
               {/* SECTION A: STATUS PERMOHONAN */}
               <div>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
@@ -529,6 +553,7 @@ export default function RiwayatPendaftaran() {
                 </div>
               </div>
             </div>
+            </>
           )}
 
           {/* POPUP FEEDBACK */}
