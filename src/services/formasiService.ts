@@ -12,6 +12,8 @@ export interface ISubBagianFormasi {
   kuotaDefault?: number;
   kuotaBulanan?: IKuotaBulanan[];
   jumlahPendaftar: number;
+  jumlahSedangMagang?: number;
+  jumlahBelumWaktuMagang?: number;
   jumlahSelesaiMagang?: number;
   sisaKuota: number;
   statusMagang?: string[];
@@ -32,6 +34,8 @@ export interface IFormasi {
   divisi: string;
   jurusan: string[];
 
+  jumlahSedangMagang?: number;
+  jumlahBelumWaktuMagang?: number;
   jumlahSelesaiMagang?: number;
 
   statusMagang?: string[];

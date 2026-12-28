@@ -6,6 +6,7 @@ import {
   HiOutlineUsers,
   HiOutlineCheckCircle,
   HiOutlineUserGroup,
+  HiOutlineClock,
 } from "react-icons/hi";
 import { useEffect, useRef, useState } from "react";
 import { fetchFormasi, IFormasi } from "@/services/formasiService";
@@ -18,7 +19,7 @@ export default function Statistik() {
   const [formasiList, setFormasiList] = useState<IFormasi[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasAnimated, setHasAnimated] = useState(false);
-  const [counts, setCounts] = useState<number[]>([0, 0, 0, 0]);
+  const [counts, setCounts] = useState<number[]>([0, 0, 0, 0, 0]);
 
   // =====================================
   // FETCH DATA
@@ -44,7 +45,11 @@ export default function Statistik() {
   const totalKuota = formasiList.reduce((a, b) => a + b.kuota, 0);
   const totalPendaftar = formasiList.reduce((a, b) => a + b.jumlahPendaftar, 0);
   const sedangMagang = formasiList.reduce(
-    (a, b) => a + (b.kuota - b.sisaKuota),
+    (a, b) => a + (b.jumlahSedangMagang ?? 0),
+    0,
+  );
+  const menungguMagang = formasiList.reduce(
+    (a, b) => a + (b.jumlahBelumWaktuMagang ?? 0),
     0,
   );
   const selesaiMagang = formasiList.reduce(
@@ -74,11 +79,19 @@ export default function Statistik() {
     },
     {
       label: "Peserta Sedang Magang",
-      sub: "Peserta aktif periode berjalan",
+      sub: "Peserta aktif magang saat ini",
       value: sedangMagang,
       iconBg: "bg-sky-50 text-sky-600",
       barColor: "bg-sky-500",
       icon: HiOutlineUserGroup,
+    },
+    {
+      label: "Menunggu Waktu Magang",
+      sub: "Disetujui, menunggu mulai",
+      value: menungguMagang,
+      iconBg: "bg-amber-50 text-amber-600",
+      barColor: "bg-amber-500",
+      icon: HiOutlineClock,
     },
     {
       label: "Peserta Selesai Magang",
@@ -109,13 +122,22 @@ export default function Statistik() {
     if (sectionRef.current) observer.observe(sectionRef.current);
 
     return () => observer.disconnect();
-  }, [loading, hasAnimated, totalKuota, totalPendaftar, sedangMagang, selesaiMagang]);
+  }, [
+    loading,
+    hasAnimated,
+    totalKuota,
+    totalPendaftar,
+    sedangMagang,
+    menungguMagang,
+    selesaiMagang,
+  ]);
 
   const runCountUp = () => {
     const targetValues = [
       totalKuota,
       totalPendaftar,
       sedangMagang,
+      menungguMagang,
       selesaiMagang,
     ];
 
@@ -192,11 +214,11 @@ export default function Statistik() {
 
           {/* ================= LOADING SKELETON ================= */}
           {loading && (
-            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 animate-pulse">
-              {[...Array(4)].map((_, i) => (
+            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4 animate-pulse">
+              {[...Array(5)].map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white/10 border border-white/15 rounded-2xl p-4 sm:p-6 space-y-4"
+                  className="bg-white/10 border border-white/15 rounded-2xl p-4 sm:p-5 space-y-4 last:col-span-2 lg:last:col-span-1"
                 >
                   <div className="w-10 h-10 sm:w-12 sm:h-12 bg-white/20 rounded-2xl" />
                   <div className="h-7 sm:h-8 bg-white/20 rounded w-1/2" />
@@ -208,7 +230,7 @@ export default function Statistik() {
 
           {/* ================= STATISTIK CARDS ================= */}
           {!loading && (
-            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5">
+            <div className="relative z-10 grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
               {stats.map((item, i) => {
                 const IconComponent = item.icon;
                 const progressWidth =
@@ -221,31 +243,32 @@ export default function Statistik() {
                     key={i}
                     className="
                       group relative
-                      bg-white rounded-2xl p-4 sm:p-6
+                      bg-white rounded-2xl p-4 sm:p-5
                       border border-white/80
                       shadow-lg
                       hover:-translate-y-1.5 hover:shadow-2xl
                       transition-all duration-300
                       flex flex-col justify-between
+                      last:col-span-2 lg:last:col-span-1
                     "
                   >
                     <div>
                       {/* Top Row: Icon & Live Dot */}
                       <div className="flex items-center justify-between mb-3.5 sm:mb-5">
                         <div
-                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl ${item.iconBg} flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}
+                          className={`w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl ${item.iconBg} flex items-center justify-center shadow-xs group-hover:scale-105 transition-transform`}
                         >
                           <IconComponent className="text-xl sm:text-2xl" />
                         </div>
 
-                        <span className="hidden sm:inline text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
+                        <span className="hidden xl:inline text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
                           Data Aktif
                         </span>
                       </div>
 
                       {/* Angka Utama */}
                       <div className="flex items-baseline gap-1 sm:gap-1.5">
-                        <h3 className="text-2xl sm:text-4xl font-extrabold text-[#0B1B3D] tracking-tight">
+                        <h3 className="text-2xl sm:text-3xl xl:text-4xl font-extrabold text-[#0B1B3D] tracking-tight">
                           {counts[i]}
                         </h3>
                         <span className="text-[11px] sm:text-xs font-semibold text-[#64748B]">
