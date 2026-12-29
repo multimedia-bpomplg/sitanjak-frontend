@@ -54,6 +54,12 @@ import {
   buildPendaftaranPdfRows,
   downloadPendaftaranPdf,
 } from "@/lib/pendaftaranPdf";
+import {
+  getWaNotifSummary,
+  useWhatsappResendManager,
+  WhatsappDetailStatus,
+  WhatsappPendingBanner,
+} from "@/components/pendaftaran/WhatsappNotifBanner";
 
 /* ================= TYPES ================= */
 
@@ -97,6 +103,8 @@ type PesertaItem = {
   email: string;
   wa: string;
   statusMagang?: string;
+  waNotifStatus?: "pending" | "sent" | "failed";
+  waNotifError?: string;
   mentor?: MentorInfo | string | null;
 };
 
@@ -312,6 +320,23 @@ export default function ViewPendaftaranAdminPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  const {
+    waGatewayStatus,
+    checkingWaStatus,
+    resendingWaId,
+    resendingBulkWa,
+    pendingSummary: waPendingSummary,
+    checkWaGatewayStatus,
+    handleResendWaOne,
+    handleResendWaBulk,
+  } = useWhatsappResendManager({
+    data,
+    selected,
+    setSelected,
+    setData,
+    loadData,
+  });
 
   /* ================= OPEN DETAIL & DEEP LINK ================= */
 
@@ -647,6 +672,15 @@ export default function ViewPendaftaranAdminPage() {
           `Status pendaftaran berhasil diubah menjadi "${confirmAction.status}"`,
       );
 
+      if (
+        confirmAction.status === "Disetujui" &&
+        json?.waGatewayConnected === false
+      ) {
+        showToast.warning(
+          "Notifikasi WhatsApp peserta belum terkirim karena WhatsApp Gateway sedang terputus. Gunakan tombol Kirim Ulang WA setelah WhatsApp tersambung kembali.",
+        );
+      }
+
       if (updatedDoc) {
         setSelected(updatedDoc);
         setAlasan(updatedDoc.jawabanAdmin || "");
@@ -656,6 +690,15 @@ export default function ViewPendaftaranAdminPage() {
       }
 
       await loadData(true);
+      void checkWaGatewayStatus(true);
+      if (
+        confirmAction.status === "Disetujui" &&
+        json?.waGatewayConnected === true
+      ) {
+        setTimeout(() => {
+          void loadData(true);
+        }, 3000);
+      }
       if (updatedDoc) {
         setSelected(updatedDoc);
         setAlasan(updatedDoc.jawabanAdmin || "");
@@ -1057,6 +1100,17 @@ export default function ViewPendaftaranAdminPage() {
         </div>
       </div>
 
+      {/* ================= WHATSAPP GATEWAY RESEND BANNER ================= */}
+      <WhatsappPendingBanner
+        waStatus={waGatewayStatus}
+        failedCount={waPendingSummary.failedCount}
+        pendingCount={waPendingSummary.pendingCount}
+        checkingStatus={checkingWaStatus}
+        resendingBulk={resendingBulkWa}
+        onCheckStatus={() => void checkWaGatewayStatus(false)}
+        onResendBulk={() => void handleResendWaBulk()}
+      />
+
       {/* ================= FILTER BAR & SEARCH ================= */}
       <PendaftaranFilterToolbar
         statusFilter={statusFilter}
@@ -1222,13 +1276,41 @@ export default function ViewPendaftaranAdminPage() {
                       </td>
 
                       <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-semibold ${getStatusPendaftaranBadge(
-                            item.status,
-                          )}`}
-                        >
-                          {item.status}
-                        </span>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <span
+                            className={`inline-flex items-center px-2.5 py-1 rounded-full border text-xs font-semibold ${getStatusPendaftaranBadge(
+                              item.status,
+                            )}`}
+                          >
+                            {item.status}
+                          </span>
+                          {(() => {
+                            const waSum = getWaNotifSummary(
+                              item.status,
+                              item.peserta,
+                            );
+                            if (waSum.needsResendCount === 0) return null;
+                            if (waGatewayStatus === "connected") {
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={resendingWaId === item._id}
+                                  onClick={() => void handleResendWaOne(item._id)}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition disabled:opacity-60"
+                                >
+                                  {resendingWaId === item._id
+                                    ? "Mengirim..."
+                                    : `Kirim Ulang WA (${waSum.needsResendCount})`}
+                                </button>
+                              );
+                            }
+                            return (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                WA Tertunda ({waSum.needsResendCount})
+                              </span>
+                            );
+                          })()}
+                        </div>
                       </td>
 
                       <td className="py-3.5 px-4 text-right">
@@ -1668,7 +1750,7 @@ export default function ViewPendaftaranAdminPage() {
                       ) : (
                         <XCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                       )}
-                      <div className="space-y-1 text-sm">
+                      <div className="space-y-1 text-sm flex-1 min-w-0">
                         <p className="font-bold text-slate-900 dark:text-white">
                           Keputusan Final: {selected.status}
                         </p>
@@ -1676,6 +1758,15 @@ export default function ViewPendaftaranAdminPage() {
                           <span className="font-semibold">Catatan Admin: </span>
                           {selected.jawabanAdmin || "-"}
                         </p>
+                        <WhatsappDetailStatus
+                          status={selected.status}
+                          pesertaList={selected.peserta}
+                          waStatus={waGatewayStatus}
+                          resending={resendingWaId === selected._id}
+                          onResendOne={() =>
+                            void handleResendWaOne(selected._id)
+                          }
+                        />
                       </div>
                     </div>
                   </div>

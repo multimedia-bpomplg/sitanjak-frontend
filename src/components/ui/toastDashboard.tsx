@@ -2,7 +2,13 @@
 
 import React from "react";
 import { toast } from "react-toastify";
-import { CheckCircle2, AlertCircle, Loader2, Sparkles } from "lucide-react";
+import {
+  CheckCircle2,
+  AlertCircle,
+  AlertTriangle,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 
 /* ================= DARK MODE DETECTION ================= */
 const isDark = () =>
@@ -10,11 +16,14 @@ const isDark = () =>
   document.documentElement.classList.contains("dark");
 
 /* ================= BASE TOAST CONTAINER STYLE ================= */
-const baseStyle = (variant: "success" | "error" | "loading"): React.CSSProperties => {
+const baseStyle = (
+  variant: "success" | "error" | "warning" | "loading",
+): React.CSSProperties => {
   const dark = isDark();
   const borderColors = {
     success: dark ? "rgba(29, 100, 242, 0.45)" : "rgba(29, 100, 242, 0.22)",
     error: dark ? "rgba(244, 63, 94, 0.45)" : "rgba(244, 63, 94, 0.25)",
+    warning: dark ? "rgba(245, 158, 11, 0.45)" : "rgba(245, 158, 11, 0.3)",
     loading: dark ? "rgba(56, 189, 248, 0.4)" : "rgba(29, 100, 242, 0.22)",
   };
 
@@ -38,7 +47,7 @@ function ToastContent({
   variant,
   message,
 }: {
-  variant: "success" | "error" | "loading";
+  variant: "success" | "error" | "warning" | "loading";
   message: string;
 }) {
   const config = {
@@ -55,6 +64,13 @@ function ToastContent({
       iconWrap:
         "bg-linear-to-br from-rose-500 to-red-600 text-white shadow-sm shadow-rose-500/25",
       icon: <AlertCircle className="w-5 h-5" strokeWidth={2.4} />,
+    },
+    warning: {
+      badge: "Peringatan",
+      badgeColor: "text-amber-600 dark:text-amber-400",
+      iconWrap:
+        "bg-linear-to-br from-amber-500 to-orange-500 text-white shadow-sm shadow-amber-500/25",
+      icon: <AlertTriangle className="w-5 h-5" strokeWidth={2.4} />,
     },
     loading: {
       badge: "Memproses",
@@ -109,6 +125,13 @@ export const showToast = {
     toast(<ToastContent variant="error" message={msg} />, {
       style: baseStyle("error"),
       progressClassName: "toast-progress-error",
+      icon: false,
+    }),
+
+  warning: (msg: string) =>
+    toast(<ToastContent variant="warning" message={msg} />, {
+      style: baseStyle("warning"),
+      autoClose: 6000,
       icon: false,
     }),
 
