@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
+  BellRing,
   CalendarCheck2,
   CheckCircle2,
   Clock,
@@ -25,6 +26,9 @@ import {
 } from "lucide-react";
 import { showToast } from "@/components/ui/toastDashboard";
 import { formatPosisiLabel } from "@/services/formasiService";
+import DeveloperNoticeTab, {
+  type DevNoticeItem,
+} from "@/components/dev-panel/DeveloperNoticeTab";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "";
 const DEV_TOKEN_KEY = "sitanjak_dev_token";
@@ -156,11 +160,18 @@ export default function DeveloperAbsensiPanelPage() {
   const [loginError, setLoginError] = useState("");
 
   // Console state
-  const [activeTab, setActiveTab] = useState<"perbaikan" | "audit">("perbaikan");
+  const [activeTab, setActiveTab] = useState<"perbaikan" | "audit" | "notices">(
+    "perbaikan",
+  );
   const [pesertaList, setPesertaList] = useState<DevPesertaRow[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState("");
   const [onlyMissed, setOnlyMissed] = useState(false);
+  const [notices, setNotices] = useState<DevNoticeItem[]>([]);
+  const [loadingNotices, setLoadingNotices] = useState(false);
+  const [preselectNoticeEmail, setPreselectNoticeEmail] = useState<
+    string | null
+  >(null);
 
   const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
   const [detail, setDetail] = useState<DevAttendanceDetail | null>(null);
@@ -289,12 +300,32 @@ export default function DeveloperAbsensiPanelPage() {
     }
   }, [devFetch, token]);
 
+  const loadNotices = useCallback(async () => {
+    if (!token) return;
+    setLoadingNotices(true);
+    try {
+      const res = await devFetch("/dev-panel/notices", { cache: "no-store" });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(json?.message || "Gagal memuat daftar informasi");
+      }
+      setNotices(Array.isArray(json?.data) ? json.data : []);
+    } catch (err) {
+      showToast.error(
+        err instanceof Error ? err.message : "Gagal memuat daftar informasi",
+      );
+    } finally {
+      setLoadingNotices(false);
+    }
+  }, [devFetch, token]);
+
   useEffect(() => {
     if (token) {
       void loadPesertaList();
       void loadAuditLogs();
+      void loadNotices();
     }
-  }, [token, loadPesertaList, loadAuditLogs]);
+  }, [token, loadPesertaList, loadAuditLogs, loadNotices]);
 
   useEffect(() => {
     if (token && selectedEmail) {
@@ -600,6 +631,7 @@ export default function DeveloperAbsensiPanelPage() {
               onClick={() => {
                 void loadPesertaList();
                 void loadAuditLogs();
+                void loadNotices();
                 if (selectedEmail) void loadPesertaDetail(selectedEmail);
               }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
@@ -649,6 +681,23 @@ export default function DeveloperAbsensiPanelPage() {
           >
             <History className="w-4 h-4" />
             <span>Riwayat Pembukaan Izin ({auditLogs.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("notices")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
+              activeTab === "notices"
+                ? "bg-[#0284c7] text-white shadow-xs"
+                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+            }`}
+          >
+            <BellRing className="w-4 h-4" />
+            <span>
+              Kirim Informasi &amp; Balasan (
+              {notices.filter((n) => n.status === "confirmed").length}/
+              {notices.length})
+            </span>
           </button>
         </div>
 
@@ -797,19 +846,33 @@ export default function DeveloperAbsensiPanelPage() {
                       </p>
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => setOnlyMissedDays((v) => !v)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 ${
-                        onlyMissedDays
-                          ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
-                          : "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-                      }`}
-                    >
-                      {onlyMissedDays
-                        ? "Menampilkan Lupa Absen Saja"
-                        : "Filter: Hanya Lupa Absen"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreselectNoticeEmail(detail.peserta.email);
+                          setActiveTab("notices");
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800 transition cursor-pointer"
+                      >
+                        <BellRing className="w-3.5 h-3.5" />
+                        <span>Kirim Peringatan</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setOnlyMissedDays((v) => !v)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 ${
+                          onlyMissedDays
+                            ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800"
+                            : "bg-slate-50 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
+                        }`}
+                      >
+                        {onlyMissedDays
+                          ? "Menampilkan Lupa Absen Saja"
+                          : "Filter: Hanya Lupa Absen"}
+                      </button>
+                    </div>
                   </div>
 
                   {/* Score cards */}
@@ -1018,6 +1081,17 @@ export default function DeveloperAbsensiPanelPage() {
               ) : null}
             </div>
           </div>
+        ) : activeTab === "notices" ? (
+          <DeveloperNoticeTab
+            pesertaList={pesertaList}
+            loadingPeserta={loadingList}
+            notices={notices}
+            loadingNotices={loadingNotices}
+            devFetch={devFetch}
+            onNoticesChanged={loadNotices}
+            preselectedEmail={preselectNoticeEmail}
+            onClearPreselected={() => setPreselectNoticeEmail(null)}
+          />
         ) : (
           /* AUDIT TAB */
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-2xs space-y-4">
