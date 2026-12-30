@@ -18,7 +18,7 @@ import {
 import SuratSelesaiUpload from "@/components/superadmin/SuratSelesaiUpload";
 import SertifikatUpload from "@/components/superadmin/SertifikatUpload";
 import { showToast } from "@/components/ui/toastDashboard";
-import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
+import { canMentorGuidePeserta } from "@/lib/formasiMentor";
 import { isPkpaPeserta } from "@/lib/pesertaKategori";
 import { formatPosisiLabel } from "@/services/formasiService";
 
@@ -27,6 +27,7 @@ type MentorOption = {
   name: string;
   email?: string;
   posisiMentor?: string;
+  isMentorPkpa?: boolean;
   status?: string;
 };
 
@@ -60,6 +61,7 @@ export type PesertaDisetujuiItem = {
     name: string;
     email?: string;
     posisiMentor?: string;
+    isMentorPkpa?: boolean;
   } | null;
   statusMagang?: string;
   isTerdaftar?: boolean;
@@ -126,9 +128,9 @@ export default function AdminPesertaModal({
       mentors.filter(
         (m) =>
           m.status?.toLowerCase() !== "nonaktif" &&
-          isMatchingMentorFormasi(peserta.posisi, m.posisiMentor),
+          canMentorGuidePeserta(peserta, m),
       ),
-    [mentors, peserta.posisi],
+    [mentors, peserta],
   );
 
   const handleSaveMentor = async () => {
@@ -165,6 +167,7 @@ export default function AdminPesertaModal({
           name: chosen.name,
           email: chosen.email,
           posisiMentor: chosen.posisiMentor,
+          isMentorPkpa: chosen.isMentorPkpa,
         });
       }
       setEditingMentor(false);
@@ -308,7 +311,11 @@ export default function AdminPesertaModal({
               <InfoItem
                 icon={<GraduationCap className="w-4 h-4" />}
                 label="Jurusan"
-                value={peserta.jurusan || "-"}
+                value={
+                  isPkpaPeserta(peserta)
+                    ? `${peserta.jurusan || "-"} (PKPA)`
+                    : peserta.jurusan || "-"
+                }
               />
               <InfoItem
                 icon={<UserCheck className="w-4 h-4" />}
@@ -401,20 +408,32 @@ export default function AdminPesertaModal({
                     >
                       <option value="">
                         {matchingMentors.length === 0
-                          ? "-- Tidak ada mentor untuk formasi ini --"
+                          ? isPkpaPeserta(peserta)
+                            ? "-- Belum ada Mentor PKPA --"
+                            : "-- Tidak ada mentor untuk formasi ini --"
                           : "-- Pilih Mentor --"}
                       </option>
                       {matchingMentors.map((m) => (
                         <option key={m._id} value={m._id}>
                           {m.name}
+                          {m.isMentorPkpa ? " [Mentor PKPA]" : ""}
                           {m.posisiMentor ? ` — ${m.posisiMentor}` : ""}
                         </option>
                       ))}
                     </select>
                     {matchingMentors.length === 0 && (
                       <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                        Belum ada mentor aktif yang terdaftar untuk formasi{" "}
-                        <b>{peserta.posisi || "-"}</b>.
+                        {isPkpaPeserta(peserta) ? (
+                          <>
+                            Belum ada mentor aktif yang diberi akses{" "}
+                            <b>Mentor PKPA</b> oleh Superadmin.
+                          </>
+                        ) : (
+                          <>
+                            Belum ada mentor aktif yang terdaftar untuk formasi{" "}
+                            <b>{peserta.posisi || "-"}</b>.
+                          </>
+                        )}
                       </p>
                     )}
                     <div className="flex justify-end gap-2">

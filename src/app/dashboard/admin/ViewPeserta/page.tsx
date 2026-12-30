@@ -1007,7 +1007,7 @@ export default function ViewPesertaAdminPage() {
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-bold text-slate-900 dark:text-white truncate">
+                              <p className="font-bold text-slate-900 dark:text-white truncate max-w-[200px] sm:max-w-[230px]">
                                 {p.nama}
                               </p>
                               {isPkpaPeserta(p) && (

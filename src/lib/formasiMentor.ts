@@ -1,3 +1,5 @@
+import { isPkpaPeserta } from "./pesertaKategori";
+
 export function normalizeFormasiKey(value?: string | null): string {
   if (!value) return "";
   const lower = value.trim().toLowerCase();
@@ -26,4 +28,21 @@ export function isMatchingMentorFormasi(
   const mentorKey = normalizeFormasiKey(mentorPosisi);
   if (!pesertaKey || !mentorKey) return false;
   return pesertaKey === mentorKey;
+}
+
+export function canMentorGuidePeserta(
+  peserta: {
+    posisi?: string | null;
+    jurusan?: string | null;
+    kategoriMagang?: string | null;
+  },
+  mentor: {
+    posisiMentor?: string | null;
+    isMentorPkpa?: boolean | null;
+  },
+): boolean {
+  if (isPkpaPeserta(peserta)) {
+    return Boolean(mentor.isMentorPkpa);
+  }
+  return isMatchingMentorFormasi(peserta.posisi, mentor.posisiMentor);
 }

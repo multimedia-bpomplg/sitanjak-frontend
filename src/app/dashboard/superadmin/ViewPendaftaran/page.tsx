@@ -49,9 +49,9 @@ import PendaftaranFilterToolbar, {
   type PendaftaranExtraFilterState,
 } from "@/components/pendaftaran/PendaftaranFilterToolbar";
 import { showToast } from "@/components/ui/toastDashboard";
-import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
+import { canMentorGuidePeserta } from "@/lib/formasiMentor";
 import { getJwtUserSummary } from "@/lib/pesertaFilter";
-import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { isPkpaJurusan, isPkpaPeserta } from "@/lib/pesertaKategori";
 import {
   buildPendaftaranFilterSummary,
   buildPendaftaranPdfRows,
@@ -79,6 +79,7 @@ type MentorInfo = {
   name: string;
   email: string;
   posisiMentor?: string;
+  isMentorPkpa?: boolean;
   status?: string;
 };
 
@@ -89,6 +90,7 @@ type PesertaItem = {
   posisi: string;
   subPosisi?: string;
   jurusan?: string;
+  kategoriMagang?: string;
   asal?: {
     jenis?: string;
     nama?: string;
@@ -1166,10 +1168,9 @@ export default function ViewPendaftaranSuperadminPage() {
   const openMentorModal = (index: number, peserta: PesertaItem) => {
     const existing = getMentorObject(peserta.mentor, mentors);
     setMentorTarget({ index, peserta });
-    const matchesFormasi =
-      existing &&
-      isMatchingMentorFormasi(peserta.posisi, existing.posisiMentor);
-    setSelectedMentorId(matchesFormasi ? existing._id || "" : "");
+    const matchesGuide =
+      existing && canMentorGuidePeserta(peserta, existing);
+    setSelectedMentorId(matchesGuide ? existing._id || "" : "");
     setMentorSearch("");
   };
 
@@ -1361,7 +1362,7 @@ export default function ViewPendaftaranSuperadminPage() {
   const activeMentors = mentors.filter((m) => m.status !== "nonaktif");
   const formasiMentors = mentorTarget
     ? activeMentors.filter((m) =>
-        isMatchingMentorFormasi(mentorTarget.peserta.posisi, m.posisiMentor),
+        canMentorGuidePeserta(mentorTarget.peserta, m),
       )
     : [];
   const filteredMentors = formasiMentors.filter((m) => {
@@ -1651,11 +1652,29 @@ export default function ViewPendaftaranSuperadminPage() {
                             <span className="font-bold text-slate-900 dark:text-white">
                               {first?.nama || "-"}
                             </span>
-                            {item.peserta.some((p) => isPkpaPeserta(p)) && (
-                              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800">
-                                PKPA
-                              </span>
-                            )}
+                            {(() => {
+                              const pkpaList = item.peserta.filter((p) =>
+                                isPkpaPeserta(p),
+                              );
+                              if (pkpaList.length === 0) return null;
+                              const isPartial =
+                                item.peserta.length > 1 &&
+                                pkpaList.length < item.peserta.length;
+                              return (
+                                <span
+                                  title={
+                                    isPartial
+                                      ? `Peserta PKPA: ${pkpaList.map((p) => p.nama).join(", ")}`
+                                      : "Mahasiswa PKPA (Profesi Apoteker)"
+                                  }
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-800"
+                                >
+                                  {isPartial
+                                    ? `PKPA (${pkpaList.length}/${item.peserta.length})`
+                                    : "PKPA"}
+                                </span>
+                              );
+                            })()}
                             {item.peserta.length > 1 && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
                                 <Users className="w-3 h-3" />+
@@ -2278,9 +2297,34 @@ export default function ViewPendaftaranSuperadminPage() {
                                   updateEditedField(idx, (prev) => ({
                                     ...prev,
                                     jurusan: val,
+                                    kategoriMagang: isPkpaJurusan(val)
+                                      ? "PKPA"
+                                      : "Reguler",
                                   }))
                                 }
                               />
+                              <div>
+                                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">
+                                  Kategori Program
+                                </label>
+                                <select
+                                  value={
+                                    isPkpaPeserta(p) ? "PKPA" : "Reguler"
+                                  }
+                                  onChange={(e) =>
+                                    updateEditedField(idx, (prev) => ({
+                                      ...prev,
+                                      kategoriMagang: e.target.value,
+                                    }))
+                                  }
+                                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                                >
+                                  <option value="Reguler">Reguler</option>
+                                  <option value="PKPA">
+                                    PKPA (Profesi Apoteker)
+                                  </option>
+                                </select>
+                              </div>
                               {(() => {
                                 const origPeserta = selected.peserta[idx];
                                 const todayIso = getTodayWibIso();
@@ -2769,8 +2813,9 @@ export default function ViewPendaftaranSuperadminPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
-                  Pilih Mentor Pembimbing (Formasi:{" "}
-                  {mentorTarget.peserta.posisi || "-"})
+                  {isPkpaPeserta(mentorTarget.peserta)
+                    ? "Pilih Mentor Khusus PKPA (Lintas Formasi)"
+                    : `Pilih Mentor Pembimbing (Formasi: ${mentorTarget.peserta.posisi || "-"})`}
                 </label>
                 <select
                   value={selectedMentorId}
@@ -2780,20 +2825,32 @@ export default function ViewPendaftaranSuperadminPage() {
                 >
                   <option value="">
                     {filteredMentors.length === 0
-                      ? "-- Tidak ada mentor untuk formasi ini --"
+                      ? isPkpaPeserta(mentorTarget.peserta)
+                        ? "-- Belum ada Mentor PKPA --"
+                        : "-- Tidak ada mentor untuk formasi ini --"
                       : "-- Pilih Mentor --"}
                   </option>
                   {filteredMentors.map((m) => (
                     <option key={m._id} value={m._id}>
                       {m.name}
+                      {m.isMentorPkpa ? " [Mentor PKPA]" : ""}
                       {m.posisiMentor ? ` — ${m.posisiMentor}` : ""}
                     </option>
                   ))}
                 </select>
                 {formasiMentors.length === 0 && (
                   <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1.5">
-                    Belum ada mentor aktif yang terdaftar untuk formasi{" "}
-                    <b>{mentorTarget.peserta.posisi || "-"}</b>.
+                    {isPkpaPeserta(mentorTarget.peserta) ? (
+                      <>
+                        Belum ada mentor aktif yang diberi akses{" "}
+                        <b>Mentor PKPA</b> oleh Superadmin.
+                      </>
+                    ) : (
+                      <>
+                        Belum ada mentor aktif yang terdaftar untuk formasi{" "}
+                        <b>{mentorTarget.peserta.posisi || "-"}</b>.
+                      </>
+                    )}
                   </p>
                 )}
               </div>

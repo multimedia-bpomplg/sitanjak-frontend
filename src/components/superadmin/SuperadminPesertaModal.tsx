@@ -21,8 +21,8 @@ import {
 import SuratSelesaiUpload from "./SuratSelesaiUpload";
 import SertifikatUpload from "./SertifikatUpload";
 import { showToast } from "@/components/ui/toastDashboard";
-import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
-import { isPkpaPeserta } from "@/lib/pesertaKategori";
+import { canMentorGuidePeserta } from "@/lib/formasiMentor";
+import { isPkpaJurusan, isPkpaPeserta } from "@/lib/pesertaKategori";
 import {
   fetchFormasi,
   formatPosisiLabel,
@@ -34,6 +34,7 @@ type MentorOption = {
   name: string;
   email?: string;
   posisiMentor?: string;
+  isMentorPkpa?: boolean;
   status?: string;
 };
 
@@ -68,6 +69,7 @@ export type SuperadminPesertaItem = {
     name: string;
     email?: string;
     posisiMentor?: string;
+    isMentorPkpa?: boolean;
   } | null;
   statusMagang?: string;
   isTerdaftar?: boolean;
@@ -144,6 +146,7 @@ export default function SuperadminPesertaModal({
     asalJenis: peserta?.asal?.jenis || "Universitas",
     asalNama: peserta?.asal?.nama || "",
     jurusan: peserta?.jurusan || "",
+    kategoriMagang: isPkpaPeserta(peserta) ? "PKPA" : "Reguler",
     nim: peserta?.nim || "",
     nisn: peserta?.nisn || "",
     posisi: peserta?.posisi || "",
@@ -164,6 +167,7 @@ export default function SuperadminPesertaModal({
       asalJenis: peserta?.asal?.jenis || "Universitas",
       asalNama: peserta?.asal?.nama || "",
       jurusan: peserta?.jurusan || "",
+      kategoriMagang: isPkpaPeserta(peserta) ? "PKPA" : "Reguler",
       nim: peserta?.nim || "",
       nisn: peserta?.nisn || "",
       posisi: peserta?.posisi || "",
@@ -215,9 +219,9 @@ export default function SuperadminPesertaModal({
       mentors.filter(
         (m) =>
           m.status?.toLowerCase() !== "nonaktif" &&
-          isMatchingMentorFormasi(displayPeserta?.posisi, m.posisiMentor),
+          canMentorGuidePeserta(displayPeserta, m),
       ),
-    [mentors, displayPeserta?.posisi],
+    [mentors, displayPeserta],
   );
 
   const selectedFormasiObj = useMemo(
@@ -239,6 +243,7 @@ export default function SuperadminPesertaModal({
       asalJenis: displayPeserta?.asal?.jenis || "Universitas",
       asalNama: displayPeserta?.asal?.nama || "",
       jurusan: displayPeserta?.jurusan || "",
+      kategoriMagang: isPkpaPeserta(displayPeserta) ? "PKPA" : "Reguler",
       nim: displayPeserta?.nim || "",
       nisn: displayPeserta?.nisn || "",
       posisi: displayPeserta?.posisi || "",
@@ -315,6 +320,7 @@ export default function SuperadminPesertaModal({
               nama: editForm.asalNama.trim(),
             },
             jurusan: editForm.jurusan.trim(),
+            kategoriMagang: editForm.kategoriMagang,
             nim: editIsSiswa ? "" : editForm.nim.trim(),
             nisn: editIsSiswa ? editForm.nisn.trim() : "",
             posisi: editForm.posisi.trim(),
@@ -598,9 +604,33 @@ export default function SuperadminPesertaModal({
                       label="Jurusan"
                       value={editForm.jurusan}
                       onChange={(val) =>
-                        setEditForm((prev) => ({ ...prev, jurusan: val }))
+                        setEditForm((prev) => ({
+                          ...prev,
+                          jurusan: val,
+                          kategoriMagang: isPkpaJurusan(val)
+                            ? "PKPA"
+                            : "Reguler",
+                        }))
                       }
                     />
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                        Kategori Program
+                      </label>
+                      <select
+                        value={editForm.kategoriMagang}
+                        onChange={(e) =>
+                          setEditForm((prev) => ({
+                            ...prev,
+                            kategoriMagang: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#0284c7]/40 focus:border-[#0284c7]"
+                      >
+                        <option value="Reguler">Reguler</option>
+                        <option value="PKPA">PKPA (Profesi Apoteker)</option>
+                      </select>
+                    </div>
                     <EditInput
                       label={editIsSiswa ? "NISN" : "NIM"}
                       value={editIsSiswa ? editForm.nisn : editForm.nim}
@@ -751,7 +781,11 @@ export default function SuperadminPesertaModal({
                   <InfoCard
                     icon={<GraduationCap className="w-4 h-4" />}
                     label="Jurusan"
-                    value={displayPeserta?.jurusan || "-"}
+                    value={
+                      isPkpaPeserta(displayPeserta)
+                        ? `${displayPeserta?.jurusan || "-"} (PKPA)`
+                        : displayPeserta?.jurusan || "-"
+                    }
                   />
                   <InfoCard
                     icon={<UserCheck className="w-4 h-4" />}
@@ -846,20 +880,32 @@ export default function SuperadminPesertaModal({
                     >
                       <option value="">
                         {matchingMentors.length === 0
-                          ? "-- Tidak ada mentor untuk formasi ini --"
+                          ? isPkpaPeserta(displayPeserta)
+                            ? "-- Belum ada Mentor PKPA --"
+                            : "-- Tidak ada mentor untuk formasi ini --"
                           : "-- Pilih Mentor --"}
                       </option>
                       {matchingMentors.map((m) => (
                         <option key={m._id} value={m._id}>
                           {m.name}
+                          {m.isMentorPkpa ? " [Mentor PKPA]" : ""}
                           {m.posisiMentor ? ` — ${m.posisiMentor}` : ""}
                         </option>
                       ))}
                     </select>
                     {matchingMentors.length === 0 && (
                       <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                        Belum ada mentor aktif yang terdaftar untuk formasi{" "}
-                        <b>{displayPeserta?.posisi || "-"}</b>.
+                        {isPkpaPeserta(displayPeserta) ? (
+                          <>
+                            Belum ada mentor aktif yang diberi akses{" "}
+                            <b>Mentor PKPA</b> oleh Superadmin.
+                          </>
+                        ) : (
+                          <>
+                            Belum ada mentor aktif yang terdaftar untuk formasi{" "}
+                            <b>{displayPeserta?.posisi || "-"}</b>.
+                          </>
+                        )}
                       </p>
                     )}
                     <div className="flex justify-end gap-2">

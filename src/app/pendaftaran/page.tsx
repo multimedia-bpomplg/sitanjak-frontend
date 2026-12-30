@@ -40,6 +40,7 @@ import {
   resolveFormasiTarget,
   formatPosisiLabel,
 } from "@/services/formasiService";
+import { isPkpaJurusan, PKPA_JURUSAN_LABEL } from "@/lib/pesertaKategori";
 import { useSearchParams } from "next/navigation";
 import CalendarPopup from "@/components/calendar/CalendarPopup";
 
@@ -405,6 +406,26 @@ function PendaftaranForm() {
     return [...items.map((item) => item.nama), "LAINNYA"];
   };
 
+  const shouldAlwaysIncludePkpa = (asalJenis: string) => {
+    const meta = getJenisMeta(asalJenis);
+    const lower = asalJenis.trim().toLowerCase();
+    return (
+      lower === "universitas" ||
+      meta?.jenjangDefault === "Mahasiswa" ||
+      lower.includes("universitas") ||
+      lower.includes("institut") ||
+      lower.includes("politeknik") ||
+      lower.includes("sekolah tinggi") ||
+      lower.includes("akademi")
+    );
+  };
+
+  const withPkpaForHigherEd = (list: string[], asalJenis: string): string[] => {
+    if (!shouldAlwaysIncludePkpa(asalJenis)) return list;
+    const hasPkpa = list.some((j) => isPkpaJurusan(j));
+    return hasPkpa ? list : [...list, PKPA_JURUSAN_LABEL];
+  };
+
   const getJurusanSelectList = (asalJenis: string, asalNama: string): string[] => {
     const sourceList = getItemsForJenis(asalJenis);
     if (asalNama === "LAINNYA") {
@@ -420,7 +441,13 @@ function PendaftaranForm() {
         const base = JURUSAN_BY_UNIVERSITAS.LAINNYA.filter(
           (j) => j.toUpperCase() !== "LAINNYA",
         );
-        return [...Array.from(new Set([...base, ...fromItems])), "LAINNYA"];
+        return [
+          ...withPkpaForHigherEd(
+            Array.from(new Set([...base, ...fromItems])),
+            asalJenis,
+          ),
+          "LAINNYA",
+        ];
       }
       if (asalJenis === "SMK" || meta?.jenjangDefault === "SMA/SMK") {
         const base = JURUSAN_SMK.LAINNYA.filter(
@@ -428,16 +455,18 @@ function PendaftaranForm() {
         );
         return [...Array.from(new Set([...base, ...fromItems])), "LAINNYA"];
       }
-      return [...fromItems, "LAINNYA"];
+      return [...withPkpaForHigherEd(fromItems, asalJenis), "LAINNYA"];
     }
     const matched = sourceList.find(
       (item) => item.nama.trim().toLowerCase() === asalNama.trim().toLowerCase(),
     );
-    if (!matched) return ["LAINNYA"];
+    if (!matched) {
+      return [...withPkpaForHigherEd([], asalJenis), "LAINNYA"];
+    }
     const unique = Array.from(
       new Set(matched.jurusan.filter((j) => j && j.toUpperCase() !== "LAINNYA")),
     );
-    return [...unique, "LAINNYA"];
+    return [...withPkpaForHigherEd(unique, asalJenis), "LAINNYA"];
   };
 
   /* ================== LOAD PROVINSI ================== */
@@ -2325,6 +2354,18 @@ function PendaftaranForm() {
                             </p>
                           )}
                         </div>
+
+                        {isPkpaJurusan(
+                          peserta[i].jurusan === "LAINNYA"
+                            ? peserta[i].jurusanLainnya
+                            : peserta[i].jurusan,
+                        ) && (
+                          <div className="sm:col-span-2">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-violet-50 text-violet-700 border border-violet-200">
+                              Kategori Program: PKPA (Profesi Apoteker)
+                            </span>
+                          </div>
+                        )}
 
                         {/* Input Jurusan jika LAINNYA */}
                         {peserta[i].jurusan === "LAINNYA" && (

@@ -12,7 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { showToast } from "@/components/ui/toastDashboard";
-import { isMatchingMentorFormasi } from "@/lib/formasiMentor";
+import { canMentorGuidePeserta } from "@/lib/formasiMentor";
+import { isPkpaJurusan } from "@/lib/pesertaKategori";
 import { fetchFormasi, type IFormasi } from "@/services/formasiService";
 
 type JenisInstansiOption = {
@@ -32,6 +33,7 @@ type MentorOption = {
   name: string;
   email?: string;
   posisiMentor?: string;
+  isMentorPkpa?: boolean;
   status?: string;
 };
 
@@ -231,14 +233,26 @@ export default function CreatePesertaDirectModal({
 
   const subBagianList = selectedFormasi?.subBagian || [];
 
+  const finalJurusanPreview = !requireJurusan
+    ? ""
+    : jurusan === "LAINNYA"
+      ? jurusanCustom.trim()
+      : jurusan.trim();
+
   const matchingMentors = useMemo(
     () =>
       mentors.filter(
         (m) =>
           m.status?.toLowerCase() !== "nonaktif" &&
-          (!posisi || isMatchingMentorFormasi(posisi, m.posisiMentor)),
+          (isPkpaJurusan(finalJurusanPreview)
+            ? Boolean(m.isMentorPkpa)
+            : !posisi ||
+              canMentorGuidePeserta(
+                { posisi, jurusan: finalJurusanPreview },
+                m,
+              )),
       ),
-    [mentors, posisi],
+    [mentors, posisi, finalJurusanPreview],
   );
 
   if (!open) return null;

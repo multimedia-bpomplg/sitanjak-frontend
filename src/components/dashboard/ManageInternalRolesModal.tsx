@@ -28,6 +28,7 @@ export interface ManageRolesTarget {
   roles: string[];
   unitFormasi?: string;
   posisiMentor?: string;
+  isMentorPkpa?: boolean;
   nip?: string;
   wa?: string;
 }
@@ -108,6 +109,7 @@ type Props = {
     roles: string[];
     unitFormasi?: string;
     posisiMentor?: string;
+    isMentorPkpa?: boolean;
     nip?: string;
     wa?: string;
   }) => void;
@@ -145,6 +147,9 @@ export default function ManageInternalRolesModal({
 
   const [posisiMentor, setPosisiMentor] = useState(() =>
     resolveMatchingOption(target.posisiMentor, DEFAULT_POSISI_MENTOR_OPTIONS),
+  );
+  const [isMentorPkpa, setIsMentorPkpa] = useState(
+    Boolean(target.isMentorPkpa),
   );
   const [nip, setNip] = useState(
     target.nip && target.nip !== "-" ? target.nip : "",
@@ -260,6 +265,7 @@ export default function ManageInternalRolesModal({
           ...(hasMentorRole
             ? {
                 posisiMentor: posisiMentor.trim(),
+                isMentorPkpa,
                 nip: nip.trim(),
                 wa: wa.trim(),
               }
@@ -291,6 +297,10 @@ export default function ManageInternalRolesModal({
           : selectedRoles,
         unitFormasi: json?.user?.unitFormasi ?? unitFormasi.trim(),
         posisiMentor: json?.user?.posisiMentor ?? posisiMentor.trim(),
+        isMentorPkpa:
+          typeof json?.user?.isMentorPkpa === "boolean"
+            ? json.user.isMentorPkpa
+            : isMentorPkpa,
         nip: json?.user?.nip ?? nip.trim(),
         wa: json?.user?.wa ?? wa.trim(),
       });
@@ -480,6 +490,24 @@ export default function ManageInternalRolesModal({
                   />
                 </div>
               </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl border border-violet-200 dark:border-violet-800/70 bg-violet-50/70 dark:bg-violet-950/20 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={isMentorPkpa}
+                  onChange={(e) => setIsMentorPkpa(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 accent-violet-600 rounded cursor-pointer"
+                />
+                <div>
+                  <span className="block text-xs font-bold text-violet-900 dark:text-violet-200">
+                    Akses Mentor Khusus PKPA (Lintas Formasi)
+                  </span>
+                  <span className="block text-[11px] text-violet-700/90 dark:text-violet-300/90">
+                    Dapat membimbing peserta PKPA dari seluruh formasi dan tetap
+                    membimbing peserta Reguler di formasi utamanya.
+                  </span>
+                </div>
+              </label>
             </div>
           )}
         </div>
