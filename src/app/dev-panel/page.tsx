@@ -14,6 +14,9 @@ import {
   Hourglass,
   KeyRound,
   LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   RefreshCw,
   RotateCcw,
   Search,
@@ -163,6 +166,8 @@ export default function DeveloperAbsensiPanelPage() {
   const [activeTab, setActiveTab] = useState<"perbaikan" | "audit" | "notices">(
     "perbaikan",
   );
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [pesertaList, setPesertaList] = useState<DevPesertaRow[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [search, setSearch] = useState("");
@@ -602,104 +607,272 @@ export default function DeveloperAbsensiPanelPage() {
   }
 
   /* ================= DEVELOPER CONSOLE ================= */
+  const unreadNoticeCount = notices.filter((n) => n.status === "unread").length;
+  const confirmedNoticeCount = notices.filter(
+    (n) => n.status === "confirmed",
+  ).length;
+  const pendingUnlockCount = auditLogs.filter(
+    (a) => a.status === "pending",
+  ).length;
+
+  const navItems: Array<{
+    id: "perbaikan" | "notices" | "audit";
+    label: string;
+    subtitle: string;
+    badge?: string;
+    badgeTone?: string;
+    Icon: typeof CalendarCheck2;
+  }> = [
+    {
+      id: "perbaikan",
+      label: "Izin & Logbook Susulan",
+      subtitle: "Kelola pembukaan akses wajib izin & logbook peserta lupa absen",
+      badge: pendingUnlockCount > 0 ? String(pendingUnlockCount) : undefined,
+      badgeTone: "bg-indigo-500/25 text-indigo-200 border-indigo-400/30",
+      Icon: CalendarCheck2,
+    },
+    {
+      id: "notices",
+      label: "Kirim Informasi & Balasan",
+      subtitle:
+        "Kirim peringatan wajib konfirmasi ke peserta dan pantau balasan masuk",
+      badge: notices.length > 0 ? `${confirmedNoticeCount}/${notices.length}` : undefined,
+      badgeTone:
+        unreadNoticeCount > 0
+          ? "bg-amber-500/25 text-amber-200 border-amber-400/30"
+          : "bg-emerald-500/25 text-emerald-200 border-emerald-400/30",
+      Icon: BellRing,
+    },
+    {
+      id: "audit",
+      label: "Riwayat Pembukaan Izin",
+      subtitle: "Pantau status pengisian izin susulan dan catatan internal",
+      badge: auditLogs.length > 0 ? String(auditLogs.length) : undefined,
+      badgeTone: "bg-white/15 text-slate-200 border-white/20",
+      Icon: History,
+    },
+  ];
+
+  const activeNav =
+    navItems.find((item) => item.id === activeTab) || navItems[0];
+
+  const handleSelectNav = (tabId: "perbaikan" | "notices" | "audit") => {
+    setActiveTab(tabId);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header className="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#0284c7] to-blue-700 text-white flex items-center justify-center shadow-xs shrink-0">
-              <Terminal className="w-5 h-5" />
+    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      {/* MOBILE SIDEBAR BACKDROP */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-slate-950/60 backdrop-blur-xs lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* ================= LEFT SIDEBAR ================= */}
+      <aside
+        className={`fixed lg:sticky top-0 left-0 z-50 lg:z-30 h-screen shrink-0 bg-linear-to-b from-[#071531] via-[#0B1B3D] to-[#08306B] text-white border-r border-white/10 flex flex-col justify-between transition-all duration-300 ${
+          sidebarCollapsed ? "lg:w-20" : "lg:w-72"
+        } w-72 ${
+          mobileMenuOpen
+            ? "translate-x-0"
+            : "-translate-x-full lg:translate-x-0"
+        }`}
+      >
+        <div className="flex flex-col min-h-0 flex-1">
+          {/* Sidebar Top Brand */}
+          <div className="px-4 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-xl bg-linear-to-br from-[#0284c7] to-blue-500 text-white flex items-center justify-center shadow-md shrink-0">
+                <Terminal className="w-5 h-5" />
+              </div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-sm font-extrabold tracking-tight truncate">
+                      SI TANJAK
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md text-[9px] font-extrabold bg-sky-400/20 text-sky-300 border border-sky-400/30">
+                      DEV
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-300/80 truncate">
+                    Developer Console
+                  </p>
+                </div>
+              )}
             </div>
-            <div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-base sm:text-lg font-extrabold tracking-tight">
-                  Developer Console — Pembukaan Izin Susulan
-                </h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
-                  DEV ONLY
+
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              title={sidebarCollapsed ? "Perlebar sidebar" : "Ciutkan sidebar"}
+              className="hidden lg:inline-flex p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              aria-label="Tutup menu sidebar"
+              className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Sidebar Nav Links */}
+          <div className="px-3 py-4 space-y-1.5 overflow-y-auto flex-1">
+            {!sidebarCollapsed && (
+              <p className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
+                Menu Developer
+              </p>
+            )}
+
+            {navItems.map((item) => {
+              const IconComp = item.Icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => handleSelectNav(item.id)}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  className={`w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-left transition cursor-pointer ${
+                    sidebarCollapsed ? "justify-center" : "justify-between"
+                  } ${
+                    isActive
+                      ? "bg-[#0284c7] text-white shadow-md shadow-sky-900/40"
+                      : "text-slate-300 hover:bg-white/10 hover:text-white"
+                  }`}
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <IconComp className="w-4 h-4 shrink-0" />
+                    {!sidebarCollapsed && (
+                      <span className="text-xs font-bold truncate">
+                        {item.label}
+                      </span>
+                    )}
+                  </div>
+
+                  {!sidebarCollapsed && item.badge && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 tabular-nums ${
+                        isActive
+                          ? "bg-white/20 text-white border-white/30"
+                          : item.badgeTone
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Sidebar Bottom Session Card + Logout */}
+        <div className="p-3 border-t border-white/10 space-y-2.5 bg-black/15">
+          {!sidebarCollapsed && (
+            <div className="rounded-xl bg-white/8 border border-white/10 px-3 py-2.5 space-y-1">
+              <div className="flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+                  Sesi Aktif
                 </span>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Terautentikasi sebagai <strong>{devEmail}</strong>
+              <p className="text-xs font-semibold text-white truncate">
+                {devEmail}
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                void loadPesertaList();
-                void loadAuditLogs();
-                void loadNotices();
-                if (selectedEmail) void loadPesertaDetail(selectedEmail);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loadingList || loadingDetail ? "animate-spin" : ""}`}
-              />
-              <span>Segarkan</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 transition cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>Keluar</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-5">
-        {/* Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab("perbaikan")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-              activeTab === "perbaikan"
-                ? "bg-[#0284c7] text-white shadow-xs"
-                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            <CalendarCheck2 className="w-4 h-4" />
-            <span>Buka Akses Izin &amp; Logbook</span>
-          </button>
+          )}
 
           <button
             type="button"
-            onClick={() => setActiveTab("audit")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-              activeTab === "audit"
-                ? "bg-[#0284c7] text-white shadow-xs"
-                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
+            onClick={handleLogout}
+            title={sidebarCollapsed ? "Keluar dari Developer Console" : undefined}
+            className={`w-full inline-flex items-center gap-2 rounded-xl px-3 py-2.5 text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-400/25 transition cursor-pointer ${
+              sidebarCollapsed ? "justify-center" : "justify-center"
             }`}
           >
-            <History className="w-4 h-4" />
-            <span>Riwayat Pembukaan Izin ({auditLogs.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("notices")}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer ${
-              activeTab === "notices"
-                ? "bg-[#0284c7] text-white shadow-xs"
-                : "bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300"
-            }`}
-          >
-            <BellRing className="w-4 h-4" />
-            <span>
-              Kirim Informasi &amp; Balasan (
-              {notices.filter((n) => n.status === "confirmed").length}/
-              {notices.length})
-            </span>
+            <LogOut className="w-4 h-4 shrink-0" />
+            {!sidebarCollapsed && <span>Keluar</span>}
           </button>
         </div>
+      </aside>
+
+      {/* ================= RIGHT MAIN WORKSPACE ================= */}
+      <div className="flex-1 min-w-0 flex flex-col min-h-screen">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-20 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+          <div className="px-4 sm:px-6 lg:px-8 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="lg:hidden p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer shrink-0"
+              >
+                <Menu className="w-4 h-4" />
+              </button>
+
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h1 className="text-base sm:text-lg font-extrabold tracking-tight truncate">
+                    {activeNav.label}
+                  </h1>
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#0284c7] border border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800">
+                    DEV ONLY
+                  </span>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  {activeNav.subtitle}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  void loadPesertaList();
+                  void loadAuditLogs();
+                  void loadNotices();
+                  if (selectedEmail) void loadPesertaDetail(selectedEmail);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 transition cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    loadingList || loadingDetail || loadingNotices
+                      ? "animate-spin"
+                      : ""
+                  }`}
+                />
+                <span className="hidden sm:inline">Segarkan</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800 transition cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Keluar</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
 
         {activeTab === "perbaikan" ? (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -1166,6 +1339,7 @@ export default function DeveloperAbsensiPanelPage() {
           </div>
         )}
       </main>
+      </div>
 
       {/* MODAL BUKA WAJIB IZIN */}
       {izinModalDate && detail?.peserta && (
